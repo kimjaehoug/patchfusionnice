@@ -3,6 +3,9 @@
 Usage: python eval_hallym.py [--data hallym] group=tag1,tag2,... [group=...]
 Each tag's frozen full-cohort model (results/preds/{tag}.pt) is rebuilt from its cfg in results/runs.jsonl,
 standardised with full-MIMIC statistics exactly as for eICU, and applied to data/{data}_tensor.npz.
+Hallym is the independent evaluation: the design was frozen on eICU-CRD on 2026-03-15, before any Hallym outcome
+was inspected (extract 2026-10-12, first Hallym evaluation 2026-10-24). The Hallym profile is label-free; no
+Hallym outcome entered the frozen design.
 Tags in a group are averaged (ensemble). Reports AUROC / AUPRC / O:E per endpoint with patient-cluster bootstrap
 95% CIs, per-hospital AUROC, and paired bootstrap differences against the first group.
 """

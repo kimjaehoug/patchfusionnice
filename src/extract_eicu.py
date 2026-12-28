@@ -31,7 +31,7 @@ SELECT patientunitstayid AS stay_id, uniquepid, patienthealthsystemstayid, hospi
        CASE WHEN age = '> 89' THEN 90 ELSE try_cast(age AS INT) END AS age,
        hospitaldischargeyear, hospitaladmitoffset, unitvisitnumber,
        unitdischargeoffset, hospitaldischargeoffset, hospitaldischargestatus,
-       coalesce(admissionweight, dischargeweight) AS weight
+       admissionweight AS weight  -- dischargeweight deliberately not used: it is future information (infusion pw, then admission weight only)
 FROM {rd('patient')}
 """)
 n0 = con.sql("select count(*) from pat").fetchone()[0]

@@ -19,6 +19,8 @@ from regime import VARS, VIT, refill
 LAB = list(range(6, 16))                                   # bun .. ag
 CAD_HOURLY = False
 KEEP_ONE = True                                            # cadence thinning keeps one tested block per window
+PANEL = False                                              # laboratory selection drawn per panel (shared uniform)
+PANELS = [["bun", "na", "k", "cl", "ag"], ["ph", "be", "lactate"], ["wbc", "hb"]]   # chemistry, blood gas, blood count
 FREE_SLOPE = False                                         # window-selection slope fitted at the target
 RAND_VITALS_FIXED = False                                  # random profiles keep development vital cadence
 DOC = [VARS.index(v) for v in ["ne", "vaso", "fio2", "vent", "uo", "gcs"]]
@@ -171,12 +173,14 @@ def imagine_two(x, m, acu, dev, tgt, parts=("sel", "cad"), rng=None):
         aw = np.nan_to_num(np.nanmean(a, 1), nan=0.0)
     bm = _block_measured(m)                                 # [N,K,22]
     keep = np.ones((N, T, C), bool)
+    pu = {VARS.index(v): u for vs in PANELS for u in [rng.rand(N)] for v in vs} if PANEL else {}
     for c in LAB:
         kb = np.ones((N, K), bool)
         if "sel" in parts:
             pd_ = 1 / (1 + np.exp(-(dev.beta_w[c] * aw + dev.alpha_w[c])))
             pt_ = 1 / (1 + np.exp(-(tgt.beta_w[c] * aw + tgt.alpha_w[c])))
-            kw = rng.rand(N) < np.clip(pt_ / np.maximum(pd_, 1e-6), 0, 1)
+            u = pu[c] if c in pu else rng.rand(N)          # panel: one draw per panel, so co-tested variables leave together
+            kw = u < np.clip(pt_ / np.maximum(pd_, 1e-6), 0, 1)
             kb &= kw[:, None]
         kb_sel = kb.copy()
         if "cad" in parts and dev.cad[c] > 0:
@@ -266,14 +270,35 @@ def imagine(x, m, acu, dev, tgt, mode="patch", rng=None):
     return xs.astype(np.float32), ms.astype(np.float32)
 
 
+def pd_series(idx, val):
+    import pandas as pd
+    s = pd.Series(val, index=idx)
+    return s[~s.index.duplicated()]
+
+
+def is_sites(name):
+    """True if every '+'-joined part of a target name is a per-hospital ':sites' source (optional @period suffix)."""
+    return all(p.split("@")[0].endswith(":sites") for p in name.split("+"))
+
+
 def target_sites(name, min_n=500):
     """list of (x, m) per hospital of a target source: 'hallym_dyn:sites' or 'eicu_dyn:low:sites' (hospitals of a
-    testing-intensity tertile with at least min_n samples)."""
+    testing-intensity tertile with at least min_n samples). Pooled targets are joined with '+', e.g.
+    'hallym_dyn:sites+eicu_dyn:low:sites': the per-hospital lists of the parts are concatenated (each part as alone,
+    including its optional @period suffix), so a profile is drawn uniformly over the pooled hospitals."""
+    if "+" in name:
+        return [s for part in name.split("+") for s in target_sites(part, min_n)]
     import train as T
+    name, _, period = name.partition("@")                  # 'hallym_dyn:sites@early': stays before the cutoff only
     parts = name.split(":")
     e = T.load(parts[0])
     site = np.asarray(e["site"]).astype(str)
     keep = np.ones(len(site), bool)
+    if period:                                              # temporal profile freeze (paper/notes/temporal_prereg.md)
+        pf = np.load(f"{T.ROOT}/data/hallym_period.npz", allow_pickle=True)
+        yr = pd_series(pf["stay_id"], pf["year"]).reindex(e["stay_id"]).values
+        keep = (yr < int(pf["cut"])) if period == "early" else (yr >= int(pf["cut"]))
+        min_n = min(min_n, 200)                             # pre-registered: shorter period, 200 windows per hospital
     if len(parts) == 3:                                     # restrict to a tertile
         import pandas as pd
         crit = [VARS.index(v) for v in ["lactate", "ph", "be", "ne", "uo", "gcs"]]

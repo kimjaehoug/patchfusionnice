@@ -1,0 +1,15 @@
+W_baseNM_s2	2	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256}}
+W_thinHNM_s2	2	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"hallym_dyn:sites","simple":true}}
+W_thinENM_s2	2	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"eicu_dyn:low:sites","simple":true}}
+W_baseNM_s3	3	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256}}
+W_thinHNM_s3	3	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"hallym_dyn:sites","simple":true}}
+W_thinENM_s3	3	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"eicu_dyn:low:sites","simple":true}}
+W_baseNM_s4	4	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256}}
+W_thinHNM_s4	4	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"hallym_dyn:sites","simple":true}}
+W_thinENM_s4	4	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"eicu_dyn:low:sites","simple":true}}
+W_baseNM_s5	5	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256}}
+W_thinHNM_s5	5	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"hallym_dyn:sites","simple":true}}
+W_thinENM_s5	5	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"eicu_dyn:low:sites","simple":true}}
+W_baseNM_s6	6	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256}}
+W_thinHNM_s6	6	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"hallym_dyn:sites","simple":true}}
+W_thinENM_s6	6	{"data":"_dyn","bs":1024,"avail":true,"patience":6,"nomask":true,"enc":{"dynpatch":true,"dyn_mode":"hard","clean":true,"lstm_h":256},"profile":{"target":"eicu_dyn:low:sites","simple":true}}

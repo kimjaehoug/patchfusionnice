@@ -5,6 +5,7 @@ python train.py --model hpf --seed 2              (multi-horizon models ignore -
 Outputs results/preds/{tag}.npz with OOF (MIMIC) and external (eICU) probabilities for all endpoints it predicts.
 """
 import argparse
+import gc
 import json
 import os
 import time
@@ -34,6 +35,32 @@ def log(msg):
     if LOG is not None:
         with open(LOG, "a") as fh:
             fh.write(line + "\n")
+
+
+DANN_X = None                                            # unlabeled target inputs for domain-adversarial training
+
+
+class _GradRev(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x, lam):
+        ctx.lam = lam
+        return x.view_as(x)
+
+    @staticmethod
+    def backward(ctx, g):
+        return -ctx.lam * g, None
+
+
+def dann_inputs(cfg, stats):
+    """unlabeled target windows as model inputs for the domain-adversarial comparator (no outcome used)."""
+    if not cfg.get("dann"):
+        return None
+    import obsprofile as PR
+    x, m = PR.target_samples(cfg["dann"]["target"])
+    v, dv = make_input(x, stats)
+    parts = [v, dv, m] + ([(~np.isnan(x)).astype(np.float32)] if AVAIL else [])
+    log(f"dann: {len(x)} unlabeled target windows from {cfg['dann']['target']}")
+    return torch.tensor(np.concatenate(parts, -1).astype(np.float32))
 
 
 def load(src):
@@ -71,9 +98,25 @@ def tensors(d, idx, stats, dev, xm=None, desc=None):
     Y = np.stack([d[e][idx] for e in ENDPOINTS], 1).astype(np.float32)
     t = d["t_event"][idx]
     interval = np.digitize(t, CUTS, right=True)          # 0..3
-    return (torch.tensor(X, device=dev), torch.tensor(Y, device=dev),
-            torch.tensor(interval, device=dev), torch.tensor(d["event"][idx].astype(np.int64), device=dev))
+    _t = lambda a: torch.from_numpy(np.ascontiguousarray(a)).to(dev)   # torch.tensor(ndarray) leaks host memory on Windows
+    return (_t(X), _t(Y), _t(interval.astype(np.int64)), _t(d["event"][idx].astype(np.int64)))
 
+
+def two_views(d, idx, stats, xs, ms, buf):
+    """factual + imagined views stacked on the host (same values as torch.cat of the two). The buffer is allocated
+    once and reused: the factual half is identical every epoch, only the imagined half is rewritten in place."""
+    cpu = torch.device("cpu")
+    if "out" not in buf:
+        f = tensors(d, idx, stats, cpu)
+        buf["out"] = [torch.empty((2 * len(u), *u.shape[1:]), dtype=u.dtype) for u in f]
+        for o, u in zip(buf["out"], f):
+            o[:len(u)] = u
+        del f; gc.collect()
+    c = tensors(d, idx, stats, cpu, xm=(xs, ms))
+    for o, u in zip(buf["out"], c):
+        o[len(u):] = u
+    del c
+    return tuple(buf["out"])
 
 def focal(logit, y, alpha=0.75, gamma=2.0):
     p = torch.sigmoid(logit)
@@ -178,6 +221,13 @@ def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_
                                 {"params": det, "lr": lr * 10, "weight_decay": 0.0}])
     else:
         opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=wd)
+    dom = None
+    if cfg.get("dann") and DANN_X is not None:          # domain classifier on pooled tokens (gradient reversal)
+        dom = torch.nn.Sequential(torch.nn.Linear(model.enc.d, 64), torch.nn.ReLU(), torch.nn.Linear(64, 1)).to(DEVM)
+        opt.add_param_group({"params": dom.parameters(), "lr": lr, "weight_decay": wd})
+        feats = []
+        model.enc.register_forward_hook(lambda mod, inp, out: feats.append(out) if mod.training else None)
+        gd = torch.Generator(device="cpu").manual_seed(seed + 17)
     g = torch.Generator(device="cpu").manual_seed(seed)
     n = len(tr[0])
     bs = cfg.get("bs", 300)
@@ -189,6 +239,7 @@ def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_
     for ep in range(1, epochs + 1):
         te = time.time()
         if tr_fn is not None:                             # fresh simulated observation regimes every epoch
+            tr = None; gc.collect()                       # free last epoch's views before building new ones
             tr = tr_fn()
         model.train()
         perm = torch.randperm(n, generator=g).to(tr[0].device)
@@ -208,6 +259,16 @@ def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_
                 loss = M.cr_nll(out, tb[2], tb[3], sw=tb[4])
             else:
                 loss = loss_fn(name, out, tb[1], tb[2], tb[3], ep_i, cfg)
+            if dom is not None:                           # domain-adversarial term (development 0, target 1)
+                zs = feats[-1].mean(1)
+                ti = torch.randint(0, len(DANN_X), (len(b),), generator=gd)
+                zt = model.enc(DANN_X[ti].to(DEVM, non_blocking=True)).mean(1)
+                feats.clear()
+                prog = ((ep - 1) * n + i) / max(1, epochs * n)
+                lam = cfg["dann"].get("w", 1.0) * (2.0 / (1.0 + np.exp(-10.0 * prog)) - 1.0)
+                zz = _GradRev.apply(torch.cat([zs, zt]), lam)
+                yd = torch.cat([torch.zeros(len(zs)), torch.ones(len(zt))]).to(DEVM)
+                loss = loss + torch.nn.functional.binary_cross_entropy_with_logits(dom(zz).squeeze(-1), yd)
             il = getattr(getattr(model, "enc", None), "imag_loss", None)
             if il is not None:
                 w = model.enc.imag2 * min(1.0, ep / 3) if model.enc.imag2 else model.enc.imagine
@@ -256,8 +317,9 @@ def reweight_tensors(d, idx, RW, stats, dev):
     import obsprofile as PR
     acu = PR.BlockAcuity().fit(d["x"][idx], d["yhosp"][idx])
     devp = PR.estimate(d["x"][idx], d["m"][idx], acu)
-    if RW["target"].endswith(":sites"):
-        tx = np.concatenate([sx for sx, _ in PR.target_sites(RW["target"])]); tm = np.concatenate([sm for _, sm in PR.target_sites(RW["target"])])
+    if PR.is_sites(RW["target"]):
+        _ts = PR.target_sites(RW["target"])
+        tx = np.concatenate([sx for sx, _ in _ts]); tm = np.concatenate([sm for _, sm in _ts])
     else:
         tx, tm = PR.target_samples(RW["target"])
     tgtp = PR.fit_window(PR.estimate(tx, tm, acu, beta=devp.beta, n=len(tx)), devp)
@@ -290,6 +352,8 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
         r_sites = [PR.obs_rate(sm) for sx, sm in PR.target_sites(PROF["target"])]
         log(f"simple thinning: {len(r_sites)} site rate profiles from {PROF['target']}")
 
+        buf = {}
+
         def tr_fn_simple():
             perm = rs_p.permutation(len(idx))
             x, m = d["x"][idx][perm], d["m"][idx][perm]
@@ -301,17 +365,16 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
                 fn_ = PR.imagine_naive if PROF.get("naive") else PR.imagine_rate     # naive: re-masking without re-imputation
                 xs[i:i + 2000], ms[i:i + 2000] = fn_(x[i:i + 2000], m[i:i + 2000], r_dev, r_t, rs_p)
             inv = np.argsort(perm)
-            cpu = torch.device("cpu")
-            f, c = tensors(d, idx, stats, cpu), tensors(d, idx, stats, cpu, xm=(xs[inv], ms[inv]))
-            return tuple(torch.cat([u, v]) for u, v in zip(f, c))
+            return two_views(d, idx, stats, xs[inv], ms[inv], buf)
         return tr_fn_simple
     acu = PR.BlockAcuity().fit(d["x"][idx], d["yhosp"][idx])
     devp = PR.estimate(d["x"][idx], d["m"][idx], acu)
     PR.RAND_VITALS_FIXED = bool(PROF.get("fix_rand_vitals"))
     PR.FREE_SLOPE = bool(PROF.get("free_slope"))
+    PR.PANEL = bool(PROF.get("panel"))
     PR.CAD_HOURLY = bool(PROF.get("cad_hourly"))
     PR.KEEP_ONE = not PROF.get("no_keep_one")
-    if PROF["target"].endswith(":sites"):                  # one profile per hospital of the target source
+    if PR.is_sites(PROF["target"]):                        # one profile per hospital (optional @early/@late period; '+' pools)
         tgtp = [PR.fit_window(PR.estimate(sx, sm, acu, beta=devp.beta), devp) for sx, sm in PR.target_sites(PROF["target"])]
         log(f"{len(tgtp)} site profiles from {PROF['target']}")
     else:
@@ -323,6 +386,8 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
         PR.fit_window(tgtp, devp)
     log(f"profile dev: {devp.summary()}")
     mode, scheme, parts = PROF.get("mode", "patch"), PROF.get("scheme", ""), PROF.get("parts")
+
+    buf = {}
 
     def tr_fn():
         perm = rs_p.permutation(len(idx))                 # chunks of random patients get fresh profiles
@@ -339,12 +404,11 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
             xs, ms = xs[inv], ms[inv]
         else:
             xs, ms = PR.imagine(d["x"][idx], d["m"][idx], acu, devp, tgtp, mode=mode, rng=rs_p)
-        cpu = torch.device("cpu")                         # full doubled training set stays in host memory
-        f, c = tensors(d, idx, stats, cpu), tensors(d, idx, stats, cpu, xm=(xs, ms))
-        return tuple(torch.cat([u, v]) for u, v in zip(f, c))   # factual + imagined views
+        return two_views(d, idx, stats, xs, ms, buf)        # factual + imagined views, host memory
     return tr_fn
 
 def main():
+    global DANN_X
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--endpoint", default="y24")
@@ -428,6 +492,7 @@ def main():
         if cfg.get("reweight"):
             _rw = reweight_tensors(d, in_tr, cfg["reweight"], stats, dev)
             tr_fn = lambda _rw=_rw: _rw
+        DANN_X = dann_inputs(cfg, stats)
         model, be, bs_ = train_one(name, cfg, tr_fn() if tr_fn else tensors(d, in_tr, stats, dev),
                                    tensors(d, in_va, stats, dev, desc=dsc(in_va)),
                                    ep_i, a.seed, max_epochs=a.max_epochs, patience=cfg.get("patience", 10), prefix=f"[{tag} f{f}]", tr_fn=tr_fn)
@@ -481,10 +546,12 @@ def main():
             all_idx = np.where(np.isin(groups, keep))[0]
             log(f"sub_frac {a.sub_frac}: training on {len(all_idx)} of {N}")
         if cfg.get("profile"):                             # profile-matched observation imagination (label-free target)
+            tr_fn = None; gc.collect()                     # release the fold's host buffer first
             tr_fn = profile_trfn(d, all_idx, cfg["profile"], np.random.RandomState(1000 * a.seed + 7), stats, dev)
         if cfg.get("reweight"):
             _rw = reweight_tensors(d, all_idx, cfg["reweight"], stats, dev)
             tr_fn = lambda _rw=_rw: _rw
+        DANN_X = dann_inputs(cfg, stats)
         full = tr_fn() if tr_fn else tensors(d, all_idx, stats, dev)
         model, _, _ = train_one(name, cfg, full, None, ep_i, a.seed, fixed_epochs=E, prefix=f"[{tag} final]", tr_fn=tr_fn)
         pe = predict(name, model, tensors(ext, np.arange(len(ext["stay_id"])), stats, dev, desc=ext_desc)[0])
