@@ -1,9 +1,10 @@
+import os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
 
-OUT = "/home/jbnu/patchfusionnice/paper/ESWA_draft/figures"
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "paper", "ESWA_draft", "figures")
 INK, MUTED, LINE = "#0b0b0b", "#52514e", "#8a8984"
 FILL, ACC, ACCF = "#f2f1ee", "#2a78d6", "#e3eefb"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7.5})

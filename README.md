@@ -128,8 +128,7 @@ The order in which the analyses were run relative to the design freeze is given 
 
 ### 4. Paper tables and figures
 
-The revised manuscript has eight tables; the submitted version had nine (Table 2, the order of the analyses relative to
-the design freeze, is new). Every main output is produced from the predictions of steps 1--3 by the commands below.
+Every main output is produced from the predictions of steps 1--3 by the commands below.
 
 | Paper table | Content | Producing command(s) |
 |---|---|---|

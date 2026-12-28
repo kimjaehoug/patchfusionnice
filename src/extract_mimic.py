@@ -2,7 +2,7 @@ import os
 import time
 import duckdb
 
-M = os.environ.get("MIMIC_DIR", "/A.I_DATA/jbnu/jaehong/중증도/mimic-iv-3.1")
+M = os.environ.get("MIMIC_DIR", os.path.join(os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "raw", "mimic-iv-3.1"))
 H = int(os.environ.get("PF_HOURS", "12"))
 SUF = os.environ.get("PF_SUFFIX", "")
 OUT = os.path.join(os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")

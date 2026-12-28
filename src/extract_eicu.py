@@ -2,7 +2,7 @@ import os
 import time
 import duckdb
 
-E = os.environ.get("EICU_DIR", "/A.I_DATA/jbnu/jaehong/중증도/eicu-collaborative-research-database-2.0")
+E = os.environ.get("EICU_DIR", os.path.join(os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "raw", "eicu-collaborative-research-database-2.0"))
 H = int(os.environ.get("PF_HOURS", "12"))
 SUF = os.environ.get("PF_SUFFIX", "")
 OUT = os.path.join(os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")

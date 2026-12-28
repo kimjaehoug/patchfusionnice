@@ -57,7 +57,7 @@ save(fig, "Fig2_evaluation")
 
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7.5})
 F = R("formal_summary_W.json"); N = R("naive_remask_W.json"); LG = R("lgbm_reobs_W.json"); SS = R("semisynth_W.json"); TF = R("rev3_W.json")
-PG = json.load(open("/tmp/claude-1001/-home-jbnu/165ef764-4028-4fb0-a653-eb1b5306aa65/scratchpad/ci/prop_vs_gen.json")) if os.path.exists("/tmp/claude-1001/-home-jbnu/165ef764-4028-4fb0-a653-eb1b5306aa65/scratchpad/ci/prop_vs_gen.json") else None
+PG = json.load(open(f"{T.ROOT}/results/prop_vs_gen.json")) if os.path.exists(f"{T.ROOT}/results/prop_vs_gen.json") else None
 HP = np.load(f"{T.ROOT}/results/hallym_W_preds.npz")
 from sklearn.metrics import roc_auc_score as A
 h = T.load("hallym_dyn")

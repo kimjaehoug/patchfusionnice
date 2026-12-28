@@ -1,10 +1,11 @@
+import os
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
 
-OUT = "/home/jbnu/patchfusionnice/paper/ESWA_draft/figures/Figure1_overview_v12.png"
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "paper", "ESWA_draft", "figures", "Figure1_overview_v12.png")
 INK, MUTED, LINE, FILL = "#0b0b0b", "#52514e", "#8a8984", "#f2f1ee"
 SITE, STAY, PATCH = "#008300", "#e87ba4", "#2a78d6"
 PATCHF = "#e3eefb"
