@@ -10,9 +10,9 @@ from link_eval import low_tertile
 
 S = (2, 3, 4, 5, 6)
 OUT = f"{T.ROOT}/paper/JOMS/figures"
-STY = {"proposed": ("Proposed", "#2a78d6", "-", 2.2), "backbone": ("Backbone (source-only)", "#008300", "--", 1.6),
-       "generic": ("Generic counterfactual", "#e87ba4", ":", 1.8), "selection_only": ("Selection only", "#eda100", "-.", 1.6),
-       "thinning": ("Rate-level imagination", "#1baf7a", (0, (4, 1.5, 1, 1.5, 1, 1.5)), 1.6)}
+STY = {"proposed": ("Three-scale", "#2a78d6", "-", 2.2), "backbone": ("Backbone (source-only)", "#008300", "--", 1.6),
+       "generic": ("Generic training", "#e87ba4", ":", 1.8), "selection_only": ("Selection-only", "#eda100", "-.", 1.6),
+       "thinning": ("Rate-level", "#1baf7a", (0, (4, 1.5, 1, 1.5, 1, 1.5)), 1.6)}
 TAGS = {"E": {"backbone": "W_base", "generic": "W_gen", "selection_only": "W_selE", "thinning": "W_thinE", "proposed": "W_propE"},
         "H": {"backbone": "W_base", "generic": "W_gen", "selection_only": "W_selH", "thinning": "W_thinH", "proposed": "W_propH"}}
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"

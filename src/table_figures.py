@@ -30,9 +30,9 @@ if JOMS:
     plt.rcParams.update({"font.family": "Liberation Sans", "mathtext.fontset": "custom", "mathtext.rm": "Liberation Sans",
                          "mathtext.it": "Liberation Sans:italic", "mathtext.bf": "Liberation Sans:bold", "ps.fonttype": 42})
 M = {"backbone": ("Backbone (source-only)", "#008300"), "reweight": ("Importance reweighting", "#8a8984"),
-     "generic": ("Generic counterfactual training", "#e87ba4"), "selection": ("Selection-only imagination", "#eda100"),
-     "rate": ("Rate-level imagination", "#1baf7a"), "nopatch": ("Proposed without patch scale", "#8db8ee"),
-     "proposed": ("Proposed (three-scale profile)", "#2a78d6")}
+     "generic": ("Generic training", "#e87ba4"), "selection": ("Selection-only re-observation", "#eda100"),
+     "rate": ("Rate-level re-observation", "#1baf7a"), "nopatch": ("Selection-only re-observation", "#8db8ee"),
+     "proposed": ("Three-scale re-observation", "#2a78d6")}
 
 
 def style(ax, grid="x"):
@@ -246,7 +246,7 @@ def fig6():
                columnspacing=1.4, handletextpad=0.5)
     # (d) robustness to lowered charting cadence (old Table 6)
     th = [("Backbone", .944, .918, "−0.027", "−0.026", "#008300"),
-          ("Generic counterfactual training", .944, .929, "−0.015", "−0.014", "#e87ba4"),
+          ("Generic training", .944, .929, "−0.015", "−0.014", "#e87ba4"),
           ("Profile matching, stay scale only", .948, .936, "−0.012", "−0.012", "#8db8ee"),
           ("Profile matching with charting cadence", .949, .937, "−0.012", "−0.012", "#2a78d6")]
     pos = gs[1, :].get_position(fig)
@@ -280,7 +280,7 @@ def fig7():
     base = {"auroc": [.953, .890, .859], "auprc": [.446, .264, .095]}
     # development differences and 95% patient-cluster bootstrap CI from results/dev_tradeoff_W.json (unrounded)
     dev = {"auroc": [0.0001, 0.0000, 0.0006], "auprc": [(-.0029, -.0168, .0122), (-.0186, -.0362, -.0004), (-.0222, -.0383, -.0055)]}
-    mods = [("Generic counterfactual training", "#e87ba4", "o", True, [(.953, .443), (.899, .271), (.867, .128)]),
+    mods = [("Generic training", "#e87ba4", "o", True, [(.953, .443), (.899, .271), (.867, .128)]),
             ("Proposed, eICU-CRD target", "#2a78d6", "o", True, [(.953, .427), (.916, .294), (.893, .157)]),
             ("Proposed, Hallym target", "#2a78d6", "D", False, [(.953, .423), (.907, .285), (.890, .172)])]
     X = np.array([0, 1.25, 2.25]); off = [-0.28, 0, 0.28]
