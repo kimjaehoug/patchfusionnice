@@ -42,8 +42,9 @@ python build_dynamic.py eicu
 ```
 
 `extract_eicu.py` no longer falls back to the discharge weight when norepinephrine doses are converted, because that weight is
-recorded after the stay. The reported eICU-CRD results were computed before this change; Section S24 of Online Resource 1 gives
-the check without the affected stays. Newly built eICU-CRD inputs can therefore differ slightly from those behind the tables.
+recorded after the stay. The tables were computed before this change. Rebuilding the affected inputs (10 stays) and re-evaluating
+the six main models changed no AUROC, AUPRC, O/E, between-model difference or CI limit by more than 0.0001
+(`rev_weight_reeval.py`; Section S24 of Online Resource 1). The models were not retrained.
 
 ### 2. Training
 
@@ -100,7 +101,7 @@ The evaluation scripts report eICU-CRD and Hallym results together, so most of t
 | Death-time sensitivity, pooled and absent-only profiles (S21) | `time_sens_eval.py`, `rev_time_sens_rate.py`, `rev_pool_absent_eval.py` |
 | Patients older than 80 years (S22) | `rev_hallym_age_eval.py` |
 | Recalibration, NEWS2-like score, APACHE IVa (S23) | `rev_baselines.py` |
-| Weight, treatment-limitation and tertile checks (S24) | `rev_eicu_checks.py` |
+| Weight, treatment-limitation and tertile checks (S24) | `rev_eicu_checks.py`; re-evaluation without the discharge weight: `rev_weight_reeval.py --corrected ROOT_WITH_NEW_EXTRACT --work DIR` |
 | Documented death times, calendar-day outcome (S26) | `rev_deathtime_defense.py`, `rev_note_deathtime_eval.py` |
 | Completed Hallym extract (S27) | `rev_extract_completion_fill.py`, `rev_extract_completion_eval.py`, `rev_extract_completion_print.py` |
 | Held-out eICU-CRD hospitals (S28) | see below |
