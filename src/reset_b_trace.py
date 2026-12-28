@@ -1,15 +1,8 @@
-"""Trace of the persistent part (b) of the reset's source-only loss at the Hallym hospitals (24-h AUROC), after input
-channels were excluded (reset_gap_forensics.py). Frozen models: reset W_base vs no reset W_noreset (seeds 2-4).
-1. Value statistics, Hallym vs MIMIC-IV (observed hours).
-2. Value manipulations of the Hallym input (quantile mapping to MIMIC-IV, smoothing): does the gap close?
-3. Representation shift: mean-pooled encoder output on MIMIC-IV, low-testing eICU-CRD and Hallym; linear separability
-   from MIMIC-IV (5-fold logistic regression AUROC) and standardised mean shift, reset vs no reset.
-Diagnostic use of Hallym outcomes only. Writes results/reset_b_W.json."""
 import json, os
 import numpy as np
 import torch
 import train as T
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from link_eval import low_tertile
 from sklearn.metrics import roc_auc_score as A
 from sklearn.linear_model import LogisticRegression
@@ -23,7 +16,6 @@ y = h["y24"].astype(int); S = (2, 3, 4); dev = "cuda"
 ens = lambda tag, ds: np.mean([frozen_preds(f"{tag}_s{s}", ds, st, dev) for s in S], 0)[:, 0]
 out = {}
 
-# ---- 1. value statistics on observed hours ----
 def vstats(ds, c):
     m, x = ds["m"][:, :, c] > 0, ds["x"][:, :, c]
     v = x[m]
@@ -42,7 +34,6 @@ for c in VIT + LAB:
     print(f"{VARS[c]:5s} mean {fm(a['mean'])}/{fm(b['mean'])}  sd {fm(a['sd'])}/{fm(b['sd'])}  |dx| {fm(a['abs_hourly_change_median'])}/{fm(b['abs_hourly_change_median'])}  "
           f"identical {fm(a['share_identical_consecutive'])}/{fm(b['share_identical_consecutive'])}  integer {fm(a['share_integer'])}/{fm(b['share_integer'])}  (MIMIC/Hallym)", flush=True)
 
-# ---- 2. value manipulations ----
 rs = np.random.RandomState(0)
 ref = {c: np.sort(rs.choice(d["x"][:, :, c][d["m"][:, :, c] > 0], 200000)) for c in VIT + LAB if (d["m"][:, :, c] > 0).any()}
 def qmap(ds, cols):
@@ -77,7 +68,6 @@ for k, ds in VARIANTS.items():
     out["manip"][k] = {"reset": A(y, r_), "noreset": A(y, n_), "gap": A(y, r_) - A(y, n_)}
     print(f"{k:14s} reset {A(y, r_):.4f} noreset {A(y, n_):.4f} gap {A(y, r_) - A(y, n_):+.4f}", flush=True)
 
-# ---- 3. representation shift ----
 def reps(tag, ds, n=None):
     r = {}
     for fn in ("runs.jsonl", "runs_quick.jsonl"):

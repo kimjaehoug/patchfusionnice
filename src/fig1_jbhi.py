@@ -1,7 +1,3 @@
-"""Fig. 1 for the JBHI manuscript: compact two-column overview in the design language of the ESWA Fig. 1
-(STIX serif; orange = components of this work, blue = observed data and model; orange slashes = removed observations;
-solid orange cells = recomputed carry-forward values). (a) pipeline, (b) site/stay/patch interventions,
-(c) measurement-level re-observation versus entry-wise masking. Writes paper/JBHI/figures/fig1.{pdf,png}."""
 import os
 import numpy as np
 import matplotlib
@@ -34,7 +30,6 @@ def t(x, y, s, size=7.5, c=INK, ha="center", va="center", **k):
 
 
 def cell(x, y, s, state, letter=None):
-    """state: 0 empty, 1 observed (blue), 2 removed (orange slash), 3 recomputed value (solid orange), 4 carried (light blue)"""
     fc, ec = {0: ("white", "#d6d4cf"), 1: (BL_F, BL), 2: ("white", OR), 3: (OR_F, OR), 4: (BL_F, BL)}[state]
     ax.add_patch(Rectangle((x, y), s, s, fc=fc, ec=ec, lw=0.55))
     if state == 2:
@@ -73,19 +68,15 @@ def net(x, y, s=1.0, c=BL):
 
 rs = np.random.RandomState(4)
 SRC = (rs.rand(5, 8) < 0.72).astype(int)
-# ================================================================ (a) pipeline
 t(0.6, 54.6, "(a) Profile-guided re-observation", 8.4, ha="left")
-# target hospital
 hospital(2.2, 41.5, 0.95)
 t(5.05, 38.6, "Target hospital", 7.2, OR)
 t(5.05, 36.7, "unlabeled records", 6.6, MUTED)
 t(5.05, 35.0, "no outcome labels", 6.6, MUTED)
 arrow(9.6, 44.5, 12.6, 44.5, c=OR)
-# observation profile
 box(12.8, 34.0, 23.0, 18.2, fc=OR_F, ec=OR, lw=1.0)
 t(24.3, 50.3, "Estimate the observation profile", 7.6, OR)
 t(24.3, 47.3, r"$\hat{\pi}_h=(A_h,\ p_h,\ \rho_h,\ c_h)$", 8.6)
-# icons: absence grid, selection sigmoid, cadence dots
 grid(14.0, 38.6, [[1, 1, 0, 1], [2, 2, 2, 2], [0, 1, 1, 1]], s=1.05)
 ax.plot([20.6, 20.6, 27.0], [43.6, 38.5, 38.5], color=INK, lw=0.55)
 xs = np.linspace(20.9, 26.8, 40)
@@ -98,21 +89,19 @@ for r, ks in enumerate(([1] * 7, [1, 0, 1, 0, 1, 0, 1], [1, 0, 0, 1, 0, 0, 1])):
 for xx, a_, b_ in ((16.4, "Site", "absence"), (23.9, "Stay", "selection"), (31.6, "Patch", "cadence")):
     t(xx, 36.6, a_, 6.9, INK)
     t(xx, 35.1, b_, 6.3, MUTED)
-# diagnosis (auxiliary)
 box(12.8, 27.4, 23.0, 5.0, fc="white", ec=FAINT, lw=0.7, ls=(0, (3, 2)))
 t(24.3, 31.0, "Damage diagnosis (auxiliary)", 6.9, MUTED)
 t(24.3, 29.0, "one component at a time, frozen model", 6.3, FAINT)
 ax.plot([24.3, 24.3], [34.0, 32.4], color=FAINT, lw=0.6, ls=(0, (2, 1.5)))
 arrow(35.8, 44.5, 38.6, 44.5, c=OR)
-# re-observe measurements
 box(38.8, 34.0, 23.6, 18.2, fc=OR_F, ec=OR, lw=1.0)
 t(50.6, 50.3, "Re-observe measurements", 7.6, OR)
 t(44.0, 47.6, "Development", 6.4, MUTED)
 t(57.2, 47.6, "Re-observed", 6.4, MUTED)
 grid(39.9, 39.2, SRC, s=1.0, gap=0.14)
 REO = SRC.copy()
-REO[1, :] = np.where(SRC[1, :] == 1, 2, 0)                  # absent variable
-REO[3, [1, 3, 5]] = np.where(SRC[3, [1, 3, 5]] == 1, 2, 0)   # thinned cadence
+REO[1, :] = np.where(SRC[1, :] == 1, 2, 0)
+REO[3, [1, 3, 5]] = np.where(SRC[3, [1, 3, 5]] == 1, 2, 0)
 REO[[0, 4], 6] = np.where(SRC[[0, 4], 6] == 1, 2, 0)
 grid(52.9, 39.2, REO, s=1.0, gap=0.14)
 arrow(49.4, 41.9, 52.3, 41.9, c=OR)
@@ -121,7 +110,6 @@ t(50.6, 35.2, "same patient, source label kept", 6.3, MUTED)
 t(50.6, 29.8, r"development patient $\mathcal{R}_i$", 6.7, BL)
 arrow(50.6, 31.0, 50.6, 33.8, c=BL)
 arrow(62.4, 44.5, 65.0, 44.5, c=OR)
-# rebuild the input
 box(65.2, 34.0, 18.4, 18.2, fc="white", ec=EDGE, lw=0.9)
 t(74.4, 50.3, "Rebuild the hourly input", 7.6)
 t(66.4, 46.8, "Raw", 6.4, MUTED, ha="left")
@@ -141,7 +129,6 @@ arrow(76.1, 46.0, 76.1, 44.15, c=OR, lw=0.6)
 t(74.4, 37.3, r"$\tilde{X}_i=g(\tilde{\mathcal{R}}_i)$", 8.4)
 t(74.4, 35.2, "carry-forward, masks recomputed", 6.1, MUTED)
 arrow(83.6, 44.5, 86.0, 44.5)
-# model
 net(86.6, 42.9, 0.85)
 t(88.6, 40.6, r"$f_\theta$", 9.0, BL)
 t(88.6, 38.4, "factual + re-observed,", 6.2, MUTED)
@@ -152,7 +139,6 @@ t(96.8, 44.1, "target", 6.9)
 t(96.8, 42.4, r"$F_1,\ldots,F_4$", 7.6)
 ax.plot([0.6, 99.4], [25.6, 25.6], color="#e6e4df", lw=0.6)
 
-# ================================================================ (b) site / stay / patch
 t(0.6, 24.2, "(b) What the profile changes", 8.4, ha="left")
 before = [[1, 1, 1, 1, 1, 1], [1, 0, 1, 1, 0, 1], [1, 1, 1, 0, 1, 1]]
 cols = [("Site", "a variable the target never records", [[1, 1, 1, 1, 1, 1], [2, 0, 2, 2, 0, 2], [1, 1, 1, 0, 1, 1]],
@@ -176,7 +162,6 @@ t(1.0, 2.6, "Blue: retained. Orange slashes: removed. White: already unobserved.
   6.2, MUTED, ha="left")
 ax.plot([61.2, 61.2], [1.5, 24.6], color="#e6e4df", lw=0.6)
 
-# ================================================================ (c) re-observation versus entry masking
 t(62.4, 24.2, "(c) Re-observation is not entry masking", 8.4, ha="left")
 X0, D = 70.6, 1.92
 rows = [("development", 18.6), ("re-observed", 13.8), ("entry-masked", 9.0)]
@@ -202,13 +187,13 @@ def meas(y, h, removed=False):
         ax.add_patch(Circle((xc, y + 0.85), 0.5, fc=BL, ec=BL, lw=0))
 
 
-for m in (0, 4, 8):                                         # development: measurements carried forward 4 h
+for m in (0, 4, 8):
     run(18.6, m, 4, BL_F, BL); meas(18.6, m)
-for m in (0, 8):                                            # re-observed: hour-5 measurement removed with its copies
+for m in (0, 8):
     run(13.8, m, 4, BL_F, BL); meas(13.8, m)
 meas(13.8, 4, removed=True)
 run(13.8, 4, 4, "white", OR)
-for m in (0, 4, 8):                                         # entry-wise masking: independent holes, carried values kept
+for m in (0, 4, 8):
     run(9.0, m, 4, BL_F, BL)
 for hh in (1, 4, 6, 10):
     x = X0 + hh * D

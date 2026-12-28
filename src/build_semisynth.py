@@ -1,5 +1,3 @@
-"""Semi-synthetic targets for paper/notes/structure_semisynth_prereg.md: held-out 30% of MIMIC-IV patients re-observed by a
-known observation process. Writes data/synA_dyn_tensor.npz (selection) and data/synB_dyn_tensor.npz (stay-level streams)."""
 import copy
 import numpy as np
 import train as T

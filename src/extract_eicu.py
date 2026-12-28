@@ -1,14 +1,9 @@
-"""eICU-CRD 2.0 -> same hour-12 landmark cohort and 22-channel hourly long table as MIMIC-IV.
-
-Offsets are minutes from unit admission. Death time = hospital discharge offset when status 'Expired'.
-Outputs (data/): eicu_cohort.parquet, eicu_long.parquet
-"""
 import os
 import time
 import duckdb
 
 E = os.environ.get("EICU_DIR", "/A.I_DATA/jbnu/jaehong/중증도/eicu-collaborative-research-database-2.0")
-H = int(os.environ.get("PF_HOURS", "12"))          # extraction window [0, H) hours from unit admission
+H = int(os.environ.get("PF_HOURS", "12"))
 SUF = os.environ.get("PF_SUFFIX", "")
 OUT = os.path.join(os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
 
@@ -31,7 +26,7 @@ SELECT patientunitstayid AS stay_id, uniquepid, patienthealthsystemstayid, hospi
        CASE WHEN age = '> 89' THEN 90 ELSE try_cast(age AS INT) END AS age,
        hospitaldischargeyear, hospitaladmitoffset, unitvisitnumber,
        unitdischargeoffset, hospitaldischargeoffset, hospitaldischargestatus,
-       admissionweight AS weight  -- dischargeweight deliberately not used: it is future information (infusion pw, then admission weight only)
+       admissionweight AS weight
 FROM {rd('patient')}
 """)
 n0 = con.sql("select count(*) from pat").fetchone()[0]
@@ -51,7 +46,7 @@ FROM s3 WHERE hospitaldischargestatus IN ('Alive', 'Expired') AND hospitaldischa
 n4 = con.sql("select count(*) from cohort").fetchone()[0]
 log(f"cohort funnel: all={n0} age={n1} first={n2} alive_in_icu_h12={n3} known_status={n4}")
 
-W = f"o >= 0 AND o < {H * 60}"   # minutes window [0, 12h)
+W = f"o >= 0 AND o < {H * 60}"
 
 con.execute(f"""
 CREATE TABLE vp AS

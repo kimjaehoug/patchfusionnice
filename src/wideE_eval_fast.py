@@ -1,7 +1,5 @@
-"""W + eICU-target imagination: reset vs no-reset (3 seeds). Primary: low-testing eICU-CRD hospitals (target);
-also all eICU-CRD and MIMIC-IV held-out fold. Hospital-/patient-cluster bootstrap."""
 import numpy as np, train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from link_eval import low_tertile
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 S = (2, 3, 4); d = T.load("mimic_dyn"); e = T.load("eicu_dyn"); low = low_tertile(e)

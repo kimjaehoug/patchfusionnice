@@ -1,7 +1,3 @@
-"""Damage-guided selective re-observation v2 (paper/notes/damage_guided_prereg_v2.md): greedy conditional damage on
-held-out development patients (backbone WXRbase seeds 2-5; no target outcome label), then the training jobs for the
-greedy prefixes and for all single components and pairs (seeds 2-5), skipping models that already exist.
-Usage: python damage_greedy.py  -> results/damage_greedy_W.json, src/jobs_dmgsel2.txt"""
 import copy
 import itertools
 import json
@@ -9,7 +5,7 @@ import os
 import numpy as np
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 SEEDS = (2, 3, 4, 5)
@@ -51,7 +47,7 @@ def metrics(comps, tg):
     for s in SEEDS:
         p = frozen_preds(f"WXRbase_s{s}", {**base, "x": xm[0], "m": xm[1]}, st, "cuda")
         out.append((A(y24, p[:, 0]), AP(y24, p[:, 0])))
-    return np.array(out)                                   # [seeds, 2]
+    return np.array(out)
 
 
 res = {"seeds": SEEDS, "targets": {}}
@@ -61,7 +57,7 @@ for tg in TGT:
     while len(S) < len(COMPS):
         cand = {}
         for c in [c for c in COMPS if c not in S]:
-            dlt = metrics(S + [c], tg) - cur              # damage of c given S, per seed
+            dlt = metrics(S + [c], tg) - cur
             cand[c] = {"mean": dlt.mean(0).tolist(), "per_seed": dlt.tolist()}
         best = min(cand, key=lambda c: (cand[c]["mean"][0], cand[c]["mean"][1]))
         steps.append({"given": list(S), "candidates": cand, "chosen": best})

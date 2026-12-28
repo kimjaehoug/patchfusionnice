@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# usage: rev_nm_run.sh <jobs.tsv> <line>; tag seed cfg. Backbone / re-observation runs with m and avail channels zeroed (src/train_nm.py).
 set -euo pipefail
 export PF_ROOT="${PF_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 mkdir -p "$PF_ROOT/logs"

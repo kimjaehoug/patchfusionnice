@@ -1,11 +1,9 @@
-"""Development (held-out MIMIC-IV fold) performance of adapted models versus the source-only backbone, five seeds,
-patient-cluster bootstrap. Usage: python dev_tradeoff.py F dev_tradeoff.json | python dev_tradeoff.py W dev_tradeoff_W.json"""
 from bootstrap_par import boot_diff
 import sys
 import json
 import numpy as np
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 PFX = sys.argv[1] if len(sys.argv) > 1 else "F"

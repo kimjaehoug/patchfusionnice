@@ -1,9 +1,3 @@
-"""Label-free audit: do differences between a hospital's observation profile and the development profile predict the
-frozen backbone's discrimination at that hospital? eICU hospitals with >= 20 deaths within 24 h. Predictors: (i) the
-three-scale profile difference (site: absent variables; stay: selection intercept and slope, stream presence;
-patch: laboratory, documentation and vital-sign cadence), (ii) rate-only difference (log hourly-rate ratio per
-variable, the information used by rate-matched thinning), (iii) both. Ridge regression (inner CV for the penalty),
-repeated 10-fold CV; out-of-fold R2 and Spearman; hospital bootstrap of the R2 difference. Writes results/audit_W.json."""
 import json, warnings
 import numpy as np
 warnings.filterwarnings("ignore")

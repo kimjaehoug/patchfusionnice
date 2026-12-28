@@ -1,11 +1,7 @@
-"""Sensitivity of the Hallym results to the definitions of ICU-level care and of in-hospital death time.
-Variants (data/hallym_<v>_dyn_tensor.npz): K6 / K10 = ICU-level care from >= 6 / 10 of 12 monitored hours (default 8);
-noon / eod = in-hospital death at noon / 23:00 of the death date (default: last vital-sign record on that date).
-Frozen hidden-256 models (five seeds), no retraining. Writes results/time_sens_W.json."""
 import json
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 

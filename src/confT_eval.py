@@ -1,10 +1,8 @@
-"""Middle-testing tertile (not used in design): target-only (tfrac=1) vs main design vs thinning vs backbone/generic.
-Five-seed ensembles, hospital cluster bootstrap. Writes results/confT_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 

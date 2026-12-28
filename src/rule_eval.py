@@ -1,15 +1,8 @@
-"""Profile-guided choice between the three-scale profile and rate-level imagination, frozen before application.
-Rule (from the low-testing tertile only; threshold = its median label-free selection-slope divergence, 0.48, the split
-of Supplementary S14): a hospital whose divergence is at most 0.48 gets the three-scale model, otherwise rate-level.
-Applied unchanged, hospital by hospital, to the middle-testing eICU-CRD tertile and to the four Hallym hospitals, neither
-of which contributed to the rule. Compared with always-three-scale and always-rate-level (five-seed ensembles; hospital /
-patient cluster bootstrap, 1,000). Three-scale = target profiles only (equal exposure) and, separately, the main design.
-Writes results/rule_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
@@ -41,7 +34,7 @@ for tgt in ("M", "H"):
              "three_main": dict(np.load(f"{T.ROOT}/results/hallym_W_preds.npz"))["W_propH"],
              "rate": dict(np.load(f"{T.ROOT}/results/hallym_W_preds.npz"))["W_thinH"]}
         div = np.array([div_h.get(s, np.nan) for s in site])
-    use3 = np.where(np.isnan(div), False, div <= THR)             # no usable laboratory slopes -> rate-level
+    use3 = np.where(np.isnan(div), False, div <= THR)
     hs = pd.Series(use3, index=site).groupby(level=0).first()
     R = {"hospitals": int(len(hs)), "three_scale_hospitals": int(hs.sum()), "samples_three_scale": float(use3.mean())}
     for kind in ("three_T", "three_main"):

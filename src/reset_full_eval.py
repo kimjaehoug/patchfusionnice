@@ -1,11 +1,8 @@
-"""Reset vs no reset at full scale (three seeds each): source-only at hidden size 189 and 256, and target-label-free
-adaptation at hidden size 256 (Hallym- and eICU-targeted imagination). Difference = reset minus no reset, paired
-cluster bootstrap (patients in MIMIC-IV and Hallym, hospitals in eICU-CRD). Writes results/reset_full_W.json."""
 from bootstrap_par import boot_diff
 import json
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 

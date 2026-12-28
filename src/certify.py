@@ -1,14 +1,3 @@
-"""Interval bound propagation (IBP) through a trained HorizonPF (PatchFusion encoder, queries=False) to certify the
-predicted cumulative incidence of death against observation-process changes.
-
-Threat model (observation process only, physiology untouched): any subset of the sparse-variable measurements inside a
-time window may be missing; values are then re-imputed with the persistence rules. Every input cell therefore takes one of
-a finite set of values; the input box is the hull of {original, every value the re-imputation could produce, absent}.
-
-With per-patch state reset the perturbation reaches only the patches that overlap the window plus the carry horizon of the
-affected variables (the footprint); all other patch tokens stay exact points. With a carried state, every token after the
-window start is affected. Bounds are propagated with standard interval arithmetic (eval mode, no dropout).
-"""
 import math
 import numpy as np
 import torch
@@ -36,13 +25,13 @@ class Box:
         r = F.linear(self.r, lin.weight.abs())
         return Box(c - r, c + r)
 
-    def mono(self, fn):                      # monotone non-decreasing elementwise function
+    def mono(self, fn):
         return Box(fn(self.lo), fn(self.hi))
 
     def __add__(self, o):
         return Box(self.lo + o.lo, self.hi + o.hi) if isinstance(o, Box) else Box(self.lo + o, self.hi + o)
 
-    def mul(self, o):                        # elementwise interval product
+    def mul(self, o):
         cands = torch.stack([self.lo * o.lo, self.lo * o.hi, self.hi * o.lo, self.hi * o.hi])
         return Box(cands.min(0).values, cands.max(0).values)
 
@@ -55,7 +44,6 @@ def box_cat(boxes, dim):
 
 
 def lstm_dir(lstm, x, reverse):
-    """x: Box [N,P,d_in]; one direction of a single-layer nn.LSTM. Returns final hidden Box [N,H]."""
     sfx = "_reverse" if reverse else ""
     Wih, Whh = getattr(lstm, "weight_ih_l0" + sfx), getattr(lstm, "weight_hh_l0" + sfx)
     b = getattr(lstm, "bias_ih_l0" + sfx) + getattr(lstm, "bias_hh_l0" + sfx)
@@ -78,18 +66,17 @@ def lstm_dir(lstm, x, reverse):
 
 
 def layernorm_box(ln, x):
-    """per-token LayerNorm; exact for point tokens, sound but loose otherwise."""
     d = x.lo.shape[-1]
     mu = Box(x.lo.mean(-1, keepdim=True), x.hi.mean(-1, keepdim=True))
-    cen = Box(x.lo - mu.hi, x.hi - mu.lo)                               # x - mean
+    cen = Box(x.lo - mu.hi, x.hi - mu.lo)
     sq = torch.maximum(cen.lo ** 2, cen.hi ** 2)
     sq_lo = torch.where((cen.lo <= 0) & (cen.hi >= 0), torch.zeros_like(sq), torch.minimum(cen.lo ** 2, cen.hi ** 2))
     var = Box(sq_lo.mean(-1, keepdim=True), sq.mean(-1, keepdim=True))
     inv = Box(1 / torch.sqrt(var.hi + ln.eps), 1 / torch.sqrt(var.lo + ln.eps))
     y = cen.mul(inv)
-    bound = math.sqrt(d - 1)                                            # |normalised coord| <= sqrt(d-1)
+    bound = math.sqrt(d - 1)
     y = Box(y.lo.clamp(-bound, bound), y.hi.clamp(-bound, bound))
-    pt = (x.hi - x.lo).abs().amax(-1, keepdim=True) < 1e-6             # exact for unperturbed tokens
+    pt = (x.hi - x.lo).abs().amax(-1, keepdim=True) < 1e-6
     ex = F.layer_norm((x.lo + x.hi) / 2, (d,), None, None, ln.eps)
     y = Box(torch.where(pt, ex, y.lo), torch.where(pt, ex, y.hi))
     g, b = ln.weight, ln.bias
@@ -99,7 +86,6 @@ def layernorm_box(ln, x):
 
 
 def rope_box(x, pos):
-    """x Box [B,H,L,Dh]; RoPE is a fixed rotation per position."""
     dh = x.lo.shape[-1]
     half = dh // 2
     inv = 1.0 / (10000 ** (torch.arange(half, device=x.lo.device, dtype=x.lo.dtype) / half))
@@ -121,24 +107,20 @@ def attention_box(att, x, pos, bias):
     if pos is not None:
         q, k = rope_box(q, pos), rope_box(k, pos)
     s = 1.0 / math.sqrt(att.dh)
-    # scores = q k^T: interval matrix product
     qc, qr, kc, kr = q.c, q.r, k.c, k.r
     sc = qc @ kc.transpose(-1, -2)
     sr = qr @ kc.abs().transpose(-1, -2) + qc.abs() @ kr.transpose(-1, -2) + qr @ kr.transpose(-1, -2)
     S = Box((sc - sr) * s, (sc + sr) * s)
     if bias is not None:
         S = S + bias[:, None, None, :]
-    # softmax bounds: w_j in [e^{lo_j}/(e^{lo_j}+sum_{i!=j} e^{hi_i}), e^{hi_j}/(e^{hi_j}+sum_{i!=j} e^{lo_i})]
     Lk = S.lo.shape[-1]
     eye = torch.eye(Lk, dtype=torch.bool, device=S.lo.device)
-    # log-space: w_lo_j = exp(lo_j - lse({lo_j} U {hi_i: i != j})), w_hi_j = exp(hi_j - lse({hi_j} U {lo_i: i != j}))
-    A = torch.where(eye, S.lo.unsqueeze(-1), S.hi.unsqueeze(-2))       # [..., j, i]
+    A = torch.where(eye, S.lo.unsqueeze(-1), S.hi.unsqueeze(-2))
     Bm = torch.where(eye, S.hi.unsqueeze(-1), S.lo.unsqueeze(-2))
     wlo = torch.exp(S.lo - torch.logsumexp(A, -1))
     whi = torch.exp(S.hi - torch.logsumexp(Bm, -1))
-    # output = sum_j w_j v_j with sum w = 1: per coordinate, worst case over the weight box
-    vlo, vhi = v.lo.unsqueeze(-3), v.hi.unsqueeze(-3)                  # [B,H,1,L,Dh]
-    wl, wh = wlo.unsqueeze(-1), whi.unsqueeze(-1)                      # [B,H,L,L,1]
+    vlo, vhi = v.lo.unsqueeze(-3), v.hi.unsqueeze(-3)
+    wl, wh = wlo.unsqueeze(-1), whi.unsqueeze(-1)
     out_lo = _weighted_extreme(wl, wh, vlo, minimise=True)
     out_hi = _weighted_extreme(wl, wh, vhi, minimise=False)
     o = Box(out_lo.transpose(1, 2).reshape(B, L, D), out_hi.transpose(1, 2).reshape(B, L, D))
@@ -146,13 +128,12 @@ def attention_box(att, x, pos, bias):
 
 
 def _weighted_extreme(wl, wh, val, minimise):
-    """min (or max) of sum_j w_j val_j subject to wl<=w<=wh, sum w = 1 (greedy on sorted values)."""
-    v = val.expand(*wl.shape[:-1], val.shape[-1])                     # [B,H,Lq,Lk,Dh]
+    v = val.expand(*wl.shape[:-1], val.shape[-1])
     order = v.argsort(dim=-2, descending=not minimise)
     vs = v.gather(-2, order)
     wls = wl.expand_as(v).gather(-2, order)
     whs = wh.expand_as(v).gather(-2, order)
-    budget = 1 - wls.sum(-2, keepdim=True)                             # mass to distribute beyond the lower bounds
+    budget = 1 - wls.sum(-2, keepdim=True)
     extra = (whs - wls)
     cum = torch.cumsum(extra, -2) - extra
     take = torch.clamp(torch.minimum(extra, budget - cum), min=0)
@@ -184,12 +165,11 @@ def _gelu_hi(lo, hi):
 
 @torch.no_grad()
 def bound_cif(model, Xbox):
-    """Xbox: Box [B,T,C] input interval -> (lo, hi) of CIF [B,4]."""
     enc = model.enc
     assert not enc.obsb and not enc.streams and not enc.ctx_dim and not enc.ta_cuts and not enc.ple_bins
     B = Xbox.lo.shape[0]
     cont = enc.contamination(Xbox.lo) if enc.cattn else None
-    if cont is not None:                                               # contamination itself may change: bound it
+    if cont is not None:
         c2 = enc.contamination(Xbox.hi)
         cont = Box(torch.minimum(cont, c2), torch.maximum(cont, c2))
     h = Xbox.linear(enc.proj)
@@ -208,7 +188,7 @@ def bound_cif(model, Xbox):
     if cont is not None:
         k = enc.cattn_logb.exp()
         bias_box = Box(-k * cont.hi, -k * cont.lo)
-        bias = bias_box.c                                              # bias interval handled via score box below
+        bias = bias_box.c
         raise NotImplementedError("contamination-biased models: bound the bias jointly (todo)")
     for blk in enc.blocks:
         z = block_box(blk, z, pos, bias)
@@ -218,7 +198,6 @@ def bound_cif(model, Xbox):
 
 
 def cif_bounds(llo, lhi):
-    """interval logits [B,J,3] (death, discharge, remain) -> CIF interval [B,J]; last interval has no 'remain'."""
     llo, lhi = llo.clone(), lhi.clone()
     llo[:, -1, 2] = -1e4
     lhi[:, -1, 2] = -1e4
@@ -235,14 +214,10 @@ def cif_bounds(llo, lhi):
     return torch.cumsum(s_lo * pd_lo, 1), torch.cumsum(s_hi * pd_hi, 1)
 
 
-# ---------------------------------------------------------------- threat sets -> input boxes
 SPARSE = [c for c in range(len(RG.VARS)) if c not in RG.VIT]
 
 
 def window_threat(x, m, t0, t1, variables=SPARSE):
-    """all measurements of `variables` with hour in [t0, t1) may each be missing. Returns raw-scale (lo, hi) of the
-    filled values and of the mask / availability channels after re-imputation, by enumerating per cell the values any
-    subset deletion can yield: the original value, any earlier observation still inside the carry window, or absent."""
     N, Tn, C = x.shape
     raw = np.where(m > 0, x, np.nan)
     vlo, vhi = x.copy(), x.copy()
@@ -255,7 +230,6 @@ def window_threat(x, m, t0, t1, variables=SPARSE):
             continue
         mlo[:, :, c] = np.where(del_obs, 0, m[:, :, c])
         for t in range(Tn):
-            # values reachable at hour t: original filled value, or any observation at hour s in [t-w, t] that is kept
             cand_lo, cand_hi = vlo[:, t, c].copy(), vhi[:, t, c].copy()
             can_change = np.zeros(N, bool)
             for s in range(max(0, t - w), t + 1):
@@ -274,13 +248,11 @@ def window_threat(x, m, t0, t1, variables=SPARSE):
 
 
 def input_box(vlo, vhi, mlo, mhi, absent, stats, avail):
-    """raw-scale value hull + mask bounds -> network input Box, mirroring train.make_input exactly:
-    standardised value (NaN -> 0), first difference (0 whenever either neighbour is missing), mask, availability."""
     mu, sd = stats
     zl = np.clip((vlo - mu) / sd, -10, 10)
     zh = np.clip((vhi - mu) / sd, -10, 10)
     nan = np.isnan(zl)
-    posabs = absent | nan                                             # value may be missing (-> 0)
+    posabs = absent | nan
     v_lo, v_hi = np.nan_to_num(zl, nan=0.0), np.nan_to_num(zh, nan=0.0)
     v_lo = np.where(posabs, np.minimum(v_lo, 0.0), v_lo)
     v_hi = np.where(posabs, np.maximum(v_hi, 0.0), v_hi)
@@ -294,7 +266,7 @@ def input_box(vlo, vhi, mlo, mhi, absent, stats, avail):
     either = posabs[:, 1:] | posabs[:, :-1]
     d_lo[:, 1:] = np.where(either, np.minimum(a_lo, 0.0), a_lo)
     d_hi[:, 1:] = np.where(either, np.maximum(a_hi, 0.0), a_hi)
-    both_nan = nan[:, 1:] | nan[:, :-1]                               # certain missing neighbour -> exactly 0
+    both_nan = nan[:, 1:] | nan[:, :-1]
     certain = ~(absent[:, 1:] | absent[:, :-1])
     d_lo[:, 1:] = np.where(both_nan & certain, 0.0, d_lo[:, 1:])
     d_hi[:, 1:] = np.where(both_nan & certain, 0.0, d_hi[:, 1:])
@@ -307,9 +279,7 @@ def input_box(vlo, vhi, mlo, mhi, absent, stats, avail):
     return Box(torch.tensor(np.concatenate(lo, -1), dtype=torch.float32), torch.tensor(np.concatenate(hi, -1), dtype=torch.float32))
 
 
-# ---------------------------------------------------------------- bound-friendly (CertBlock) models, differentiable
 def lstm_seq(lstm, x, reverse):
-    """all per-step hidden Boxes of one LSTM direction over x Box [N,T,d]; returns list indexed by time."""
     sfx = "_reverse" if reverse else ""
     Wih, Whh = getattr(lstm, "weight_ih_l0" + sfx), getattr(lstm, "weight_hh_l0" + sfx)
     b = getattr(lstm, "bias_ih_l0" + sfx) + getattr(lstm, "bias_hh_l0" + sfx)
@@ -330,14 +300,13 @@ def lstm_seq(lstm, x, reverse):
 
 
 def l2norm_box(b):
-    """per-row (last dim) L2 normalisation of an interval vector; exact for points."""
     lo, hi = b.lo, b.hi
     dist = torch.where((lo <= 0) & (hi >= 0), torch.zeros_like(lo), torch.minimum(lo.abs(), hi.abs()))
     nmin = dist.pow(2).sum(-1, keepdim=True).sqrt().clamp_min(1e-6)
     nmax = torch.maximum(lo.abs(), hi.abs()).pow(2).sum(-1, keepdim=True).sqrt().clamp_min(1e-6)
     ylo = torch.where(lo >= 0, lo / nmax, lo / nmin).clamp(-1, 1)
     yhi = torch.where(hi >= 0, hi / nmin, hi / nmax).clamp(-1, 1)
-    pt = (hi - lo).abs().amax(-1, keepdim=True) < 1e-6                 # float-noise tolerance
+    pt = (hi - lo).abs().amax(-1, keepdim=True) < 1e-6
     ex = F.normalize((lo + hi) / 2, dim=-1)
     return Box(torch.where(pt, ex, ylo), torch.where(pt, ex, yhi))
 
@@ -371,7 +340,6 @@ def cert_block_box(blk, z, pos):
 
 
 def cert_bounds(model, xb, return_logits=False):
-    """differentiable CIF bounds for a CertBlock HorizonPF (queries=False), reset or carried state."""
     enc = model.enc
     assert enc.cert
     B = xb.lo.shape[0]
@@ -391,5 +359,5 @@ def cert_bounds(model, xb, return_logits=False):
         z = cert_block_box(blk, z, pos)
     zp = Box(z.lo.mean(1), z.hi.mean(1)).linear(model.head.out[1])
     lo, hi = cif_bounds(zp.lo.view(B, 4, 3), zp.hi.view(B, 4, 3))
-    lo, hi = lo.clamp(0, 1), hi.clamp(0, 1)                            # CIF is a probability
+    lo, hi = lo.clamp(0, 1), hi.clamp(0, 1)
     return (lo, hi, zp) if return_logits else (lo, hi)

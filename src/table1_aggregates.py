@@ -1,6 +1,3 @@
-"""Aggregates for Table 1 of the Journal of Medical Systems manuscript: age, sex and study period per data source, restricted
-to the stays of the dynamic-landmark cohorts. Prints aggregates only (no patient-level values); categories with fewer than 10
-stays are suppressed. Run from src/: python table1_aggregates.py  -> paper/JOMS/table1_aggregates.txt"""
 import numpy as np
 import pandas as pd
 from train import ROOT

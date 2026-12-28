@@ -1,8 +1,3 @@
-"""Internal (MIMIC-IV) check for quick models trained with --sub_frac: score frozen models on development patients
-that were NOT in the training subset (same RandomState(7) patient draw as train.py).
-
-Usage: python internal_quick.py [--frac 0.2] [--n 60000] group=tags ...
-"""
 import os
 import sys
 import argparse
@@ -11,7 +6,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 
 
 def main():

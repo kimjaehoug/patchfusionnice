@@ -1,9 +1,3 @@
-"""LightGBM trained on development data re-observed for a target (no target outcome labels); same flattened 48x88
-input, split, hyper-parameters and refit protocol as train_lgbm_dyn.py. Plan: paper/notes/lgbm_reobs_prereg.md.
-Training data = factual + one imagined copy; early stopping on factual + imagined development validation windows.
-
-Usage: python train_lgbm_reobs.py --seed 2 --target E --arm three      (arm: three | rate; target: E | H)
-"""
 import time
 import argparse
 import numpy as np
@@ -26,7 +20,6 @@ def flat(d, idx, stats):
 
 
 def reobs(d, idx, prof, seed, stats):
-    """factual + imagined copy of d[idx] as flat features and labels (one draw)."""
     fn = T.profile_trfn(d, idx, prof, np.random.RandomState(1000 * seed + 7), stats, torch.device("cpu"))
     X, Y = fn()[:2]
     return X.numpy().reshape(len(X), -1), Y.numpy()

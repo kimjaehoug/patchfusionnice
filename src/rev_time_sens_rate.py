@@ -1,9 +1,7 @@
-"""Rate-level row for the ICU-definition / death-time sensitivity analysis (extends time_sens_eval.py; original untouched).
-Writes results/rev/time_sens_rate_W.json and paper/notes/rev_time_sens_rate.md. Usage: python rev_time_sens_rate.py [device]"""
 import json, sys
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 

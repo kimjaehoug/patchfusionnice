@@ -1,8 +1,7 @@
-"""Root-cause smoke (20% data, 5 epochs, seeds 2-3): thinning vs proposed variants on Hallym (and eICU-low 24 h)."""
 import os
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from link_eval import low_tertile
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 

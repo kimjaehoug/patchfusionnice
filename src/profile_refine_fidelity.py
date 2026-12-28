@@ -1,7 +1,3 @@
-"""Label-free choice of a refined three-scale profile (paper/notes/profile_refine_prereg.md): C2ST fidelity of
-development windows re-observed by the current profile and variants V1 (free slope), V2 (panels), V3 (both), against
-real target windows. Features and classifier exactly as Supplementary S5 (c2st_fidelity.py).
-Usage: python profile_refine_fidelity.py  -> results/profile_refine_fidelity.json"""
 import json
 import warnings
 import numpy as np
@@ -19,7 +15,7 @@ acu = PR.BlockAcuity().fit(d["x"][i], d["yhosp"][i]); dv = PR.estimate(d["x"][i]
 pool = rng.permutation(np.setdiff1d(np.arange(len(d["x"])), i))
 r_dev = PR.obs_rate(d["m"][i])
 src = open(f"{T.ROOT}/src/c2st_fidelity.py").read()
-exec(src[src.index("def feats"):src.index("out = {}")])          # feats() and c2st() exactly as Supplementary S5
+exec(src[src.index("def feats"):src.index("out = {}")])
 PARTS = ["sel", "cad", "vitcad", "doccad"]
 VARIANTS = {"current": (False, False), "V1_free_slope": (True, False), "V2_panels": (False, True), "V3_both": (True, True)}
 

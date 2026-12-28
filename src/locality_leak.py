@@ -1,11 +1,3 @@
-"""Is the observation-indicator leakage diagnosis temporally localisable? For patch-restoration models with and without
-reset: (a) erase laboratory observations in one 3-h block and measure where the injected testing signal
-(probe(restored token) - probe(factual token)) changes; (b) how well the injected signal of block k identifies blocks
-without any laboratory test (AUROC), and how well the factual-token probe recovers the block's own testing share (R2).
-The probe (ridge) is fit per model on factual tokens of held-out MIMIC-IV development patients.
-
-Usage: python locality_leak.py name=tag1,tag2,... [name=...]
-"""
 import os
 import sys
 import numpy as np
@@ -64,12 +56,11 @@ def main():
         res = {"own": [], "out": [], "auc_inj": [], "r2_fact": [], "auc_fact": []}
         for tag in tags.split(","):
             m = load_model(tag, "cuda")
-            st, en, seg = m.enc.dyn.starts, m.enc.dyn.ends, 6        # attribution judged against 6-h patches
+            st, en, seg = m.enc.dyn.starts, m.enc.dyn.ends, 6
             Zm, _ = tok_mu(m, Xm)
             sm = share(Xm, st, en)
             K, D = Zm.shape[1], Zm.shape[2]
             probe = Ridge(alpha=1.0).fit(Zm.reshape(-1, D), sm.reshape(-1))
-            # (b) accuracy on eICU, all landmarks
             Za, Ma = tok_mu(m, Xa)
             sa = share(Xa, st, en)
             pz = probe.predict(Za.reshape(-1, D)).reshape(-1, K)
@@ -77,7 +68,6 @@ def main():
             res["r2_fact"].append(r2_score(sa.reshape(-1), pz.reshape(-1)))
             res["auc_fact"].append(A((sa > 0).reshape(-1), pz.reshape(-1)))
             res["auc_inj"].append(A((sa == 0).reshape(-1), inj.reshape(-1)))
-            # (a) locality of the injected signal
             Z0, M0 = tok_mu(m, Xf)
             i0 = probe.predict(M0.reshape(-1, D)).reshape(-1, K) - probe.predict(Z0.reshape(-1, D)).reshape(-1, K)
             for j in (3, 7, 11):

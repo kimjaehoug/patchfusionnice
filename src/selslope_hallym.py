@@ -1,5 +1,3 @@
-"""Label-free test-selection slope divergence (as selslope_eval.py) for the four Hallym hospitals, placed against the
-eICU-CRD low/middle-testing distribution. No outcome labels of any target are used. Writes results/selslope_hallym_W.json."""
 import json, warnings
 import numpy as np
 warnings.filterwarnings("ignore")

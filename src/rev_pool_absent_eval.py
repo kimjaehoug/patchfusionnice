@@ -1,6 +1,3 @@
-"""Pooled-profile and absent-only re-observation models (W_poolThin, W_poolProp, W_absentH, W_absentE) vs existing comparators.
-Reuses rev_main_eval machinery (same seeds for patient bootstrap RS(101), death-time draws RS(102), eICU hospital bootstrap RS(201)).
-Writes results/rev/pool_absent_W.json (aggregates only) and paper/notes/rev_pool_absent.md."""
 import os, sys, json
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,7 +31,6 @@ def tri(pt, lo, hi, i, j):
 
 
 def build(names, arr, pnt, pnt_med, mode_med, pairs):
-    """arr (B,M,4,3); pnt (M,4,3) point; pnt_med (B,M,4,3) full-data under draw for diffs in c/d (or None)."""
     ix = {k: i for i, k in enumerate(names)}
     lo, hi = pct(arr)
     models = {k: {e: tri(pnt, lo, hi, ix[k], j) for j, e in enumerate(EPS)} for k in names}
@@ -60,7 +56,6 @@ def main():
     chk = float(np.abs(HS["W_base"].mean(0) - ref["W_base"]).max())
     log("backbone vs hallym_W_preds", chk)
     cache_main = dict(np.load(f"{REV}/hallym_seed_preds.npz"))
-    # backbone cache consistency (cache is the same file; also compare to the main_W reference ensemble)
     lo_h, hi_h, dinfo = death_time_construction(h)
     n = len(h["y24"])
     tags = {**OLD_H, **NEW_H}
@@ -112,7 +107,6 @@ def main():
         out["thresholds"][f"hallym_{m}"] = {k: v for k, v in out["thresholds"][f"hallym_{m}"].items()}
     out["thresholds"]["hallym_t10"] = dict(zip(names, thr.tolist()))
     del h, HS, U, P_seed, idxs, RR
-    # eICU
     e = T.load("eicu_dyn"); low = low_tertile(e)
     for k in ("x", "m"): e.pop(k)
     tagsE = {**OLD_E, **NEW_E}; namesE = list(tagsE); ixE = {k: i for i, k in enumerate(namesE)}

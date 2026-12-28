@@ -1,6 +1,3 @@
-"""Revision (R2 comment 10b): backbone without mask and availability channels.
-Input layout (train.tensors): [v 0:22 | dv 22:44 | m 44:66 | avail 66:88]. install() wraps train.tensors so that columns 44:88 are zero
-(a constant input column contributes nothing to Linear(88, d); layout and in_dim unchanged)."""
 import os
 import sys
 import numpy as np
@@ -27,7 +24,6 @@ def uninstall():
 
 
 def load_rate_profile(path):
-    """Replace PR.target_sites / PR.obs_rate for 'hallym_dyn:sites' by a precomputed per-hospital hourly-rate file (aggregate only)."""
     import json
     import obsprofile as PR
     rates = [np.asarray(r, dtype=np.float64) for r in json.load(open(path))["rates"]]

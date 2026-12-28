@@ -1,7 +1,3 @@
-"""Exploratory (pre-specified median split): does the proposed profile beat rate-matched thinning at hospitals whose
-label-free test-selection slope on acuity departs most from the development hospital? eICU low and middle testing
-tertiles; per-hospital divergence = mean over laboratory variables of |slope_site - slope_dev| (variables with >=20
-tested and >=20 untested windows). Five-seed ensembles; hospital cluster bootstrap. Writes results/selslope_W.json."""
 import json, warnings
 import numpy as np
 import pandas as pd
@@ -10,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
 import obsprofile as PR
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from bootstrap_par import boot_metric
 
 S, EPS = (2, 3, 4, 5, 6), ["y24", "y48", "y168", "yhosp"]

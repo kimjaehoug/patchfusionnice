@@ -1,7 +1,3 @@
-"""H4: documented death clock times (discharge-note extraction, src/hallym_note_deathtime.py) against the death-time construction, Hallym only.
-(a) consistency of t_note with the default rule and the draw intervals; (b) label changes; (c) hybrid analysis (documented stays use t_note,
-other dead stays use uniform draws; modes c/d as in rev_main_eval, B = 2000, RS(101)/(102)/(103)); (d) documented vs undocumented dead stays.
-Aggregates only. Writes results/rev/note_deathtime_W.json and paper/notes/rev_note_deathtime.md."""
 import os
 os.environ.setdefault("REV_NPROC", "30")
 import sys
@@ -15,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rev_deathtime_defense as D
 import rev_main_eval as R
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 
 ROOT, REV, SEEDS = R.ROOT, R.REV, R.SEEDS
 B = 2000
@@ -47,16 +43,15 @@ def main():
     nt = nt[nt.stay_id.isin(lo_p.index)].drop_duplicates("stay_id").set_index("stay_id")
     t0 = coh["t0"].reindex(nt.index)
     nt["tn_h"] = (nt["t_note"] - t0).dt.total_seconds() / 3600
-    tn = nt["tn_h"].reindex(lo_p.index).values                   # NaN = undocumented
+    tn = nt["tn_h"].reindex(lo_p.index).values
     docs = ~np.isnan(tn)
     mism = (nt["has_date"] & ~nt["date_match"]).reindex(lo_p.index).fillna(False).values.astype(bool)
-    default_h = coh["t_death_h"].reindex(lo_p.index).values       # default rule: t0 + t_death_h
+    default_h = coh["t_death_h"].reindex(lo_p.index).values
     lo_pv, lo_fv, hi_v = lo_p.values, lo_f.values, hi_h.values
     hosp = coh["hospital"].reindex(lo_p.index).values
     out = {"info": info, "n_dead_stays_with_interval": int(len(lo_p)), "n_documented_stays": int(docs.sum()),
            "n_documented_date_mismatch": int((docs & mism).sum())}
 
-    # (a) consistency
     a = {"per_hospital": {s: {"dead_stays": int((hosp == s).sum()), "documented_stays": int((docs & (hosp == s)).sum()),
                               "documented_rows": int(np.isin(sid, lo_p.index[docs & (hosp == s)]).sum())} for s in sorted(set(hosp))}}
     tnd, dd = tn[docs], default_h[docs]
@@ -80,7 +75,6 @@ def main():
     out["a"] = a
     log("a", json.dumps(a)[:400])
 
-    # (b) labels
     labels = lambda td: np.stack([np.where(np.isnan(td), 0, ((td > L) & (td <= L + w)).astype(int)) for w in (24, 48)])
     Ydef = labels(td_def)
     tn_row = np.where(pos_ok >= 0, tn[pk], np.nan)
@@ -101,7 +95,6 @@ def main():
                 "rows_documented_with_t_note_not_after_landmark": int((drow & (tn_row <= L)).sum()), "expected_under_draws": exp}
     log("b", json.dumps(out["b"]))
 
-    # (c) hybrid
     P_ens = np.stack([HS[TAG[k]].mean(0) for k in NAMES]); P_seed = np.stack([HS[TAG[k]] for k in NAMES])
     idxs = list(boot_idx(h["subject_id"], B, np.random.RandomState(101)))
     SP = np.random.RandomState(103).randint(0, len(SEEDS), (B, M, len(SEEDS)))
@@ -127,7 +120,6 @@ def main():
             out["c"][f"{nm}_{md}"] = res
         log("c", nm, "done")
 
-    # (d) documented vs undocumented dead stays
     y24 = np.asarray(h["y24"]).astype(int); y48 = np.asarray(h["y48"]).astype(int)
     dd_ = {}
     age = coh["age"].reindex(lo_p.index).values

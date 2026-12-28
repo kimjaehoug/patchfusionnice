@@ -1,10 +1,3 @@
-"""long table -> hourly tensors (N,12,22) of persistence-filled raw values + raw-observation masks + labels.
-
-Usage: python build_tensor.py mimic|eicu
-Persistence (Supplementary Methods): vitals and FiO2 carried forward within the 12-h window; ABG/lactate <=4 h,
-chemistries <=8 h, CBC <=12 h; treatment indicators, urine output, GCS and norepinephrine not carried.
-Standardisation is done later with training-fold statistics.
-"""
 import os
 import sys
 import numpy as np

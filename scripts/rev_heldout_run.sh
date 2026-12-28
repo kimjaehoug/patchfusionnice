@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# usage: rev_heldout_run.sh <jobs.tsv> <line>; columns: tag split seed mode cfg. mode sel = controlled setting (30% of development patients,
-# 10 epochs), full = main design (fold-0 early stopping, max 40 epochs). Skips a tag whose predictions exist.
 set -euo pipefail
 export PF_ROOT="${PF_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 mkdir -p "$PF_ROOT/logs"

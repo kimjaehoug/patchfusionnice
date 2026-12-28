@@ -1,14 +1,10 @@
-"""Subgroup discrimination/calibration (age, sex, window acuity): backbone W_base vs rate-level W_thin{H,E} vs three-scale
-W_prop{H,E}, Hallym (patient clusters) and low-testing eICU-CRD (hospital clusters); 24-h horizon, seeds 2-6 ensembles,
-cluster bootstrap B = 1000 restricted to each subgroup. Aggregates only.
-Usage (from src/): python subgroup_eval.py -> results/subgroup_W.json, paper/notes/subgroup_results.md"""
 import json
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from link_eval import low_tertile
 
@@ -24,10 +20,10 @@ dev = "cuda" if __import__("torch").cuda.is_available() else "cpu"
 
 def demog(coh, stay_id):
     c = pd.read_parquet(f"{R}/data/{coh}.parquet").drop_duplicates("stay_id").set_index("stay_id").reindex(stay_id)
-    a = c["age"].astype(str).str.strip().replace({"> 89": "90", ">89": "90"})   # eICU top-codes ages above 89
+    a = c["age"].astype(str).str.strip().replace({"> 89": "90", ">89": "90"})
     age = pd.to_numeric(a, errors="coerce").values
     g = c["gender"].astype(str).str.strip().str.lower()
-    female = g.str.startswith(("f", "w", "여")) | (g == "2")              # Hallym codes sex as 1 = male, 2 = female
+    female = g.str.startswith(("f", "w", "여")) | (g == "2")
     known = g.str.startswith(("f", "w", "여", "m", "남")) | g.isin(["1", "2"])
     return age, female.values, known.values
 

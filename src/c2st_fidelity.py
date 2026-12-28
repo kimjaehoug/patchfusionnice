@@ -1,8 +1,3 @@
-"""Label-free fidelity of imagined observation processes: classifier two-sample test (C2ST) between real target
-records and development records re-observed for that target (per hospital, size-proportional). Features describe the
-observation process only (no values); 'structure+acuity' adds the window vital-sign acuity so that acuity-dependent
-selection can be detected. Variables the target records more often than the development hospital (which no
-imagination can add) are excluded from the rate, presence and patch features. AUROC 0.5 = indistinguishable. 5-fold CV, HistGradientBoosting. Writes results/c2st_W.json."""
 import json, warnings
 import numpy as np
 warnings.filterwarnings("ignore")
@@ -24,14 +19,14 @@ def feats(x, m, keep=None):
     o = m > 0
     keep = np.arange(o.shape[2]) if keep is None else keep
     act = np.cumsum(o.any(2), 1) > 0; na = np.maximum(act.sum(1), 1)
-    rate = (o & act[..., None]).sum(1) / na[:, None]                    # hourly rate per variable
-    pres = o.any(1).astype(float)                                       # recorded in window
+    rate = (o & act[..., None]).sum(1) / na[:, None]
+    pres = o.any(1).astype(float)
     N, Tt, C = o.shape
-    P6 = o[:, :Tt // 6 * 6].reshape(N, Tt // 6, 6, C).any(2)            # per 6-h patch
+    P6 = o[:, :Tt // 6 * 6].reshape(N, Tt // 6, 6, C).any(2)
     actp = act[:, :Tt // 6 * 6].reshape(N, Tt // 6, 6).any(2); npch = np.maximum(actp.sum(1), 1)
-    ppatch = (P6 & actp[..., None]).sum(1) / npch[:, None]              # share of patches with a record
+    ppatch = (P6 & actp[..., None]).sum(1) / npch[:, None]
     lab = o[:, :, PR.LAB]
-    co = ((lab.sum(2) >= 2).sum(1) / np.maximum(lab.any(2).sum(1), 1))[:, None]   # co-measured lab hours
+    co = ((lab.sum(2) >= 2).sum(1) / np.maximum(lab.any(2).sum(1), 1))[:, None]
     gap = np.zeros((N, 1)); h = lab.any(2)
     for n in range(N):
         t = np.where(h[n])[0]; gap[n] = np.diff(t).mean() if len(t) > 1 else 48
@@ -39,7 +34,6 @@ def feats(x, m, keep=None):
     with np.errstate(all="ignore"):
         aw = np.nan_to_num(np.nanmean(acu(x), 1), nan=0.0)[:, None]
     return S, np.concatenate([S, aw, pres[:, PR.LAB] * aw], 1)
-
 
 
 def c2st(Fr, Fi, seed=0):

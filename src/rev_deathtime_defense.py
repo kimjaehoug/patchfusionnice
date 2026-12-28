@@ -1,11 +1,3 @@
-"""Revision analysis: defence of the Hallym death-time construction without relying on the last vital sign (frozen predictions only).
-
-HALLYM  H0 primary mode c/d (reproduction)  H1 calendar-day outcomes cal1/cal2 (no death-time assumption)
-        H2 vital-free uniform draws lo = max(death date 00:00, last landmark)  H3 ambiguity counts
-eICU-CRD low-testing  E0 recorded death time (truth)  E1 Hallym primary rule after coarsening to the date
-        E2 vital-free rule  E3 calendar-day outcomes; paired changes of each contrast versus E0.
-Seeds: Hallym boot RS(101), draws RS(102), seed draws RS(103); eICU boot RS(201), draws RS(202), point draws RS(203).
-Only aggregates are written: results/rev/deathtime_defense_W.json, paper/notes/rev_deathtime_defense.md."""
 import os
 os.environ.setdefault("REV_NPROC", "30")
 import sys
@@ -18,7 +10,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rev_main_eval as R
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from link_eval import low_tertile
 
 ROOT, REV, SEEDS = R.ROOT, R.REV, R.SEEDS
@@ -44,9 +36,7 @@ TAG_E = {"backbone": "W_base", "generic": "W_gen", "rate": "W_thinE", "three": "
 PAIRS_E = PAIRS_H[:5]
 
 
-# ------------------------------------------------------------------------------------------------ helpers
 def evm(Y, P, idx):
-    """Y (2, n) labels for the y24 / y48 prediction columns; P (M, n, 4). Returns (M, 2 horizons, 2 metrics)."""
     M = P.shape[0]
     out = np.full((M, 2, 2), np.nan)
     for j in range(2):
@@ -68,7 +58,6 @@ def pack(pt, lo, hi):
 
 
 def summarize(arr, pt, names, pairs, ptd=None):
-    """arr (B, M, 2, 2) resample metrics; pt (M, 2, 2) point (ignored for models if ptd given); ptd (Bp, M, 2, 2) full-data metrics under draws."""
     ix = {k: i for i, k in enumerate(names)}
     lo, hi = pct(arr)
     ptm = pt if ptd is None else np.nanmedian(ptd, 0)
@@ -84,9 +73,7 @@ def summarize(arr, pt, names, pairs, ptd=None):
     return out
 
 
-# ------------------------------------------------------------------------------------------------ Hallym data
 def hallym_intervals(h):
-    """death_time_construction() of rev_main_eval, extended: returns death date, primary and vital-free lower bounds (hours from t0)."""
     RAW = f"{ROOT}/data/hallym_raw"
     coh = pd.read_parquet(f"{ROOT}/data/hallym_cohort72.parquet").set_index("stay_id")
     dd = {}
@@ -116,7 +103,6 @@ def hallym_intervals(h):
     return coh, lo_p_h, lo_f_h, hi_h, info
 
 
-# ------------------------------------------------------------------------------------------------ Hallym analysis
 def hallym(h):
     HS = dict(np.load(f"{REV}/hallym_seed_preds.npz"))
     n = len(h["y24"]); M = len(NAMES_H)
@@ -138,11 +124,10 @@ def hallym(h):
            "n_dead_stays": int(len(np.unique(sid[dead]))), "rows_dead_stay_without_interval": int(miss.sum()),
            "note_seed_draws": "mode b/d seed draws use RandomState(103).randint(0,5,(B,6,5)) for the six models of this script (rev_main_eval used nine models)"}
 
-    # ---- H1 calendar-day outcomes
     t0 = coh["t0"].reindex(sid).values
     dL = (pd.to_datetime(pd.Series(t0)) + pd.to_timedelta(L.values if hasattr(L, "values") else L, unit="h")).dt.normalize().values
     ddate = coh["death_date"].reindex(sid).values
-    dday = ((pd.to_datetime(pd.Series(ddate)) - pd.Series(dL)).dt.days).values.astype(float)       # NaN if date missing
+    dday = ((pd.to_datetime(pd.Series(ddate)) - pd.Series(dL)).dt.days).values.astype(float)
     dead_np = np.asarray(dead)
     bad_neg = dead_np & (dday < 0)
     bad_nan = dead_np & np.isnan(dday)
@@ -168,7 +153,6 @@ def hallym(h):
         out[f"H1_{nm}"] = summarize(np.stack([r[m] for r in R1]), pt1, NAMES_H, PAIRS_H)
     log("H1 done")
 
-    # ---- H2 / H0 draws
     hi_a = hi_h.values
     U = np.random.RandomState(102).rand(B_H, len(hi_a))
     Ld = np.asarray(L, float)
@@ -196,7 +180,6 @@ def hallym(h):
             out[f"{tag}_{nm}"] = res
         log(tag, "done")
 
-    # ---- H3 ambiguity
     pos_rows = h["y24"].astype(int) == 1
     out["H3"] = {}
     for nm, lo_s in (("primary_lo", lo_p), ("vitalfree_lo", lo_f)):
@@ -211,7 +194,6 @@ def hallym(h):
     return out
 
 
-# ------------------------------------------------------------------------------------------------ eICU
 def eicu():
     e = T.load("eicu_dyn")
     low = low_tertile(e)
@@ -243,8 +225,7 @@ def eicu():
     rowok = ~(dead & (td_rec <= L))
     info["rows_used"] = int(rowok.sum())
     info["events_truth_rows"] = Y0[:, rowok].sum(1).tolist()
-    # per-stay structure of dead stays with recorded info
-    us, inv = np.unique(si[has], return_inverse=True)           # unique parquet indices (dead stays present)
+    us, inv = np.unique(si[has], return_inverse=True)
     rs = np.full(n, -1); rs[has] = inv
     maxL = np.full(len(us), -np.inf); np.maximum.at(maxL, inv, L[has])
     ds, dt, lv = ds_s[us], dtrue_s[us], last_s[us]
@@ -255,7 +236,6 @@ def eicu():
     info["dead_stays"] = int(len(us)); info["stays_lo_ge_hi_E1"] = int((lo1 >= hi).sum()); info["stays_lo_ge_hi_E2"] = int((lo2 >= hi).sum())
     info["stays_recorded_death_outside_date_window"] = int(((dt < ds) | (dt >= hi)).sum())
     info["stays_E1_lo_from_vital_sign"] = int((use_v & (lv > np.maximum(ds, maxL))).sum())
-    # calendar-day outcomes (E3): days from landmark date to death date
     dayd = np.full(n, np.nan)
     dayd[has] = -np.floor((L[has] - ds_s[si[has]]) / 24.0)
     cal1 = np.where(has, np.isin(dayd, (0, 1)), Y0[0] == 1).astype(int)
@@ -267,7 +247,6 @@ def eicu():
     log("eicu info", info)
 
     sel = np.where(rowok)[0]
-    # restrict everything to the E0 row set
     Lr, hasr, rsr = L[sel], has[sel], rs[sel]
     P = P[:, sel]; Y0 = Y0[:, sel]; Y3 = Y3[:, sel]; site = site[sel]; tdr = td_rec[sel]
     Pf = P
@@ -291,7 +270,7 @@ def eicu():
 
     log("eicu bootstrap", B_E)
     Rb = R.pmap(work, B_E)
-    arr = [np.stack([r[k] for r in Rb]) for k in range(4)]      # truth, E1, E2, E3
+    arr = [np.stack([r[k] for r in Rb]) for k in range(4)]
 
     def ptwork(b):
         out = []; st = []
@@ -306,7 +285,7 @@ def eicu():
     Rp = R.pmap(ptwork, NPT)
     pt_truth = evm(Y0, Pf, None); pt_cal = evm(Y3, Pf, None)
     ptd = {1: np.stack([r[0][0] for r in Rp]), 2: np.stack([r[0][1] for r in Rp])}
-    stats = np.array([r[1] for r in Rp])                          # (NPT, 2 rules, 3)
+    stats = np.array([r[1] for r in Rp])
     res = {"info": info}
     res["E0"] = summarize(arr[0], pt_truth, NAMES_E, PAIRS_E)
     res["E3"] = summarize(arr[3], pt_cal, NAMES_E, PAIRS_E)
@@ -316,13 +295,12 @@ def eicu():
         res[k]["share_dead_rows_y24_label_differs_mean"] = float(stats[:, r_ - 1, 0].mean())
         res[k]["median_abs_death_time_error_h_mean_over_draws"] = float(stats[:, r_ - 1, 1].mean())
         res[k]["draw_rows_not_after_landmark_total_over_draws"] = int(stats[:, r_ - 1, 2].sum())
-    # paired changes of each contrast versus truth
     def cdiff(a, pt_):
         return np.stack([a[:, ix[f]] - a[:, ix[c]] for f, c in PAIRS_E], 1), np.stack([pt_[ix[f]] - pt_[ix[c]] for f, c in PAIRS_E])
     ct, ctp = cdiff(arr[0], pt_truth)
     res["changes_vs_E0"] = {}
     for k, a_, pd_ in (("E1", arr[1], ptd[1]), ("E2", arr[2], ptd[2]), ("E3", arr[3], None)):
-        cr, _ = cdiff(a_, None if False else pt_truth)        # resample-level contrasts under the rule
+        cr, _ = cdiff(a_, None if False else pt_truth)
         ch = cr - ct
         lo_, hi_ = pct(ch)
         if pd_ is None:
@@ -334,7 +312,6 @@ def eicu():
     return res
 
 
-# ------------------------------------------------------------------------------------------------ markdown
 def f3(x, d=3, sign=False):
     s = f"{x[0]:+.{d}f}" if sign else f"{x[0]:.{d}f}"
     return f"{s} ({x[1]:+.{d}f}, {x[2]:+.{d}f})" if sign else f"{s} ({x[1]:.{d}f}, {x[2]:.{d}f})"

@@ -1,9 +1,5 @@
-"""Sensitivity of trained models to the Hallym observation process, on development (MIMIC-IV) patients.
-Views: absent-only (Hallym's never-recorded variables removed), cadence-only (patch-scale thinning of tests, charts and
-vital signs; nothing removed), full Hallym profile. Metrics on 24-h risk: AUROC, Spearman rank stability factual->view,
-mean |delta logit|. Same patients and same imagined views for every model."""
 import sys, copy, numpy as np, torch, train as T, obsprofile as PR
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from scipy.stats import spearmanr
 from sklearn.metrics import roc_auc_score as A
 tags = sys.argv[1].split(",")
@@ -22,7 +18,6 @@ def view(kind):
     return xs, ms
 V = {k: view(k) for k in ("absent", "cadence", "full")}
 y = d["y24"][idx]
-# dataset dicts for frozen_preds
 base = {k: d[k][idx] for k in ("stay_id", "t_event", "event", "y24", "y48", "y168", "yhosp")}
 DS = {"factual": {**base, "x": d["x"][idx], "m": d["m"][idx]}}
 for k, (xs, ms) in V.items(): DS[k] = {**base, "x": xs, "m": ms}

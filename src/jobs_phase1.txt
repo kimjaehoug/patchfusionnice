@@ -1,4 +1,3 @@
-# Phase 1 (seed 2): A안 + 원 PatchFusion + 비교모델 + C안
 hpf_s2 --model hpf --seed 2
 pf_y24_s2 --model pf --endpoint y24 --seed 2
 hpf_noq_s2 --model hpf_noq --seed 2

@@ -1,6 +1,3 @@
-"""Parallel cluster-bootstrap of metric differences. Same resamples and same arithmetic as the serial list
-comprehension np.array([f(y[i], a[i]) - f(y[i], b[i]) for i in idx]); only the loop is split over processes.
-Arrays are passed once per worker chunk (fork, copy-on-write), not once per resample."""
 import os
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
@@ -17,8 +14,6 @@ def _chunk(args):
 
 
 def boot_diff(f, y, a, b, idx, n_jobs=None):
-    """f: metric(y_true, score); y, a, b: full arrays; idx: list of index arrays (one per resample).
-    Returns np.array of f(y[i], a[i]) - f(y[i], b[i]) in the order of idx."""
     n_jobs = n_jobs or N_JOBS
     if n_jobs <= 1 or len(idx) < 2 * n_jobs:
         return np.array([f(y[i], a[i]) - f(y[i], b[i]) for i in idx])
@@ -37,7 +32,6 @@ def _chunk1(args):
 
 
 def boot_metric(f, y, a, idx, n_jobs=None):
-    """np.array([f(y[i], a[i]) for i in idx]), computed in parallel."""
     n_jobs = n_jobs or N_JOBS
     if n_jobs <= 1 or len(idx) < 2 * n_jobs:
         return np.array([f(y[i], a[i]) for i in idx])

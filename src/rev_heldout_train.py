@@ -1,7 +1,3 @@
-"""Revision (Reviewer 2, comment 8): train.py with the eICU-CRD low-testing target profiles restricted to one half of the
-hospitals. Usage: PF_SPLIT=D|H python rev_heldout_train.py <train.py arguments>.
-Only obsprofile.target_sites is replaced (for the source 'eicu_dyn:low:sites'): the same code as the original, but only
-hospitals listed in results/rev/eicu_split.json[PF_SPLIT] contribute a profile. Unlabeled records only; nothing else changes."""
 import json
 import os
 import sys

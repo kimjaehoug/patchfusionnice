@@ -1,25 +1,13 @@
-"""Clinical utility of 24-h mortality alerts (hidden-256 models, five-seed ensembles) at low-testing eICU-CRD hospitals and
-the Hallym hospitals.
-
-Thresholds
-  deployable : set on the held-out development fold only (alert rate q in MIMIC-IV), applied unchanged to the target;
-  oracle     : set with the target's labels (alert rate q, or sensitivity s, in the target) - reference only.
-Units
-  landmark   : every 12-h reassessment is one alert opportunity (workload);
-  stay       : a stay is positive if death follows any of its landmarks within 24 h; it is detected if an alert was raised
-               at that landmark or an earlier one; lead time = death time minus the first alert.
-Also calibration (intercept, slope, Brier, O/E) and net benefit. Cluster bootstrap (hospitals in eICU-CRD, patients in
-Hallym) of proposed minus backbone. Writes results/utility_W.json."""
 import os
 import json
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 
 S = (2, 3, 4, 5, 6)
-J = 0                                              # 24-h death
+J = 0
 QS, SENS, PTS = (0.05, 0.10, 0.20), (0.5, 0.7, 0.8), (0.02, 0.05, 0.10, 0.15, 0.20)
 GROUPS = {"E": {"backbone": "W_base", "generic": "W_gen", "selection_only": "W_selE", "thinning": "W_thinE", "proposed": "W_propE"},
           "H": {"backbone": "W_base", "generic": "W_gen", "selection_only": "W_selH", "thinning": "W_thinH", "proposed": "W_propH"}}
@@ -47,13 +35,13 @@ def at(y, p, t):
 
 def calib(y, p):
     lp = np.log(np.clip(p, 1e-6, 1 - 1e-6) / np.clip(1 - p, 1e-6, 1))
-    b = np.zeros(2)                                    # slope: logit(y) ~ b0 + b1 * lp (Newton)
+    b = np.zeros(2)
     X = np.c_[np.ones_like(lp), lp]
     for _ in range(50):
         mu = 1 / (1 + np.exp(-(X @ b)))
         g = X.T @ (y - mu); H = (X * (mu * (1 - mu))[:, None]).T @ X
         b = b + np.linalg.solve(H + 1e-9 * np.eye(2), g)
-    a = 0.0                                            # calibration-in-the-large: intercept with offset lp
+    a = 0.0
     for _ in range(50):
         mu = 1 / (1 + np.exp(-(a + lp)))
         a += (y - mu).sum() / max((mu * (1 - mu)).sum(), 1e-9)
@@ -79,7 +67,7 @@ def stay_level(ds, m, p, t):
             first_pos = k[np.argmax(y[k])]
             al = k[(a[k]) & (L[k] <= L[first_pos])]
             if len(al):
-                det += 1; leads.append(te[first_pos] + L[first_pos] - L[al[0]])   # t_event is time from its own landmark
+                det += 1; leads.append(te[first_pos] + L[first_pos] - L[al[0]])
     return {"stays": int(len(np.unique(sid))), "positive_stays": pos, "detected": det, "stay_sensitivity": det / max(pos, 1),
             "median_lead_h": float(np.median(leads)) if leads else None, "alerts_per_stay": float(np.mean(n_alert))}
 
@@ -112,7 +100,6 @@ for tgt, groups in GROUPS.items():
               f"NB@0.05 {r['net_benefit']['0.05']:.4f}", flush=True)
     prev = y.mean()
     treat_all = {str(pt): prev - (1 - prev) * pt / (1 - pt) for pt in PTS}
-    # bootstrap: proposed minus backbone
     pb, pp = R["backbone"]["_p"], R["proposed"]["_p"]
     tb, tp_ = R["backbone"]["_t10"], R["proposed"]["_t10"]
     diffs = {}

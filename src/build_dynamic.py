@@ -1,13 +1,3 @@
-"""72-hour long table -> dynamic-landmark samples with a 48-hour look-back.
-
-For every stay and landmark L in LANDMARKS (hours from ICU admission) at which the patient is alive and still in the ICU,
-one sample is formed from hours [L-48, L) of the persistence-filled timeline (hours before admission are unavailable).
-Event times are re-expressed relative to L, so the competing-risk intervals and the endpoints (L,L+24], (L,L+48],
-(L,L+168] and in-hospital death keep their hour-12 meaning. Persistence rules are those of build_tensor.py, applied on
-the whole 72-hour timeline so that values carried across the window start remain available.
-
-Usage: python build_dynamic.py mimic|eicu   (reads {src}_cohort72 / {src}_long72, writes {src}_dyn_tensor.npz)
-"""
 import os
 import sys
 import numpy as np
@@ -15,14 +5,14 @@ import pandas as pd
 from build_tensor import VARS, CARRY, RANGE
 
 ROOT = os.path.join(os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
-H = int(os.environ.get("PF_H", "72"))                 # extraction window of the long table ({src}_long{H})
-W = int(os.environ.get("PF_W", "48"))                 # look-back window
+H = int(os.environ.get("PF_H", "72"))
+W = int(os.environ.get("PF_W", "48"))
 LANDMARKS = tuple(int(v) for v in os.environ.get("PF_LM", "12,24,36,48,60,72").split(","))
-OUT_SUF = os.environ.get("PF_OUT", "_dyn")            # output {src}{OUT_SUF}_tensor.npz
+OUT_SUF = os.environ.get("PF_OUT", "_dyn")
 
 
 def icu_out_hours(src, coh):
-    if "t_icu_h" in coh:                                      # Hallym: end of continuous hourly monitoring
+    if "t_icu_h" in coh:
         return coh["t_icu_h"].values.astype(float)
     if src == "mimic":
         return ((pd.to_datetime(coh["outtime"]) - pd.to_datetime(coh["intime"])).dt.total_seconds() / 3600).values

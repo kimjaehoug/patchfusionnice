@@ -1,9 +1,3 @@
-"""Charting-fidelity stress test: add independent noise to measured vital signs of eICU dynamic landmarks so that the
-hour-to-hour change of measured vitals rises from the monitor-derived level toward the Hallym level, re-apply
-carry-forward, and score frozen models (no retraining).
-
-Usage: python noise_test.py [--n 60000] group=tag1,tag2,... [group=...]
-"""
 import os
 import sys
 import argparse
@@ -12,9 +6,9 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 
-VIT = list(range(6))                     # rr temp hr spo2 sbp dbp
+VIT = list(range(6))
 
 
 def jitter(x, m, mu, sd):
@@ -28,7 +22,7 @@ def add_noise(x, m, sd, sigma, rs):
     for c in VIT:
         meas = m[..., c] > 0
         x[..., c][meas] += rs.normal(0, sigma * sd[c], meas.sum()).astype(np.float32)
-        for t in range(1, x.shape[1]):                     # carried cells repeat the (noisy) last measurement
+        for t in range(1, x.shape[1]):
             car = (~meas[:, t]) & ~np.isnan(x[:, t, c]) & ~np.isnan(x[:, t - 1, c])
             x[car, t, c] = x[car, t - 1, c]
     return x

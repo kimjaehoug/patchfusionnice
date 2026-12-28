@@ -1,7 +1,5 @@
-"""Exploratory: proposed model trained with target profiles only (tfrac = 1, W_propT*) vs the main design (tfrac = 0.5)
-and rate-matched thinning, seeds 2-4 for all. Writes results/tfrac_W.json."""
 import json, numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP

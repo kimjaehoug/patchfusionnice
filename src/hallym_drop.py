@@ -1,7 +1,5 @@
-"""Where does the larger model lose 7-day discrimination at the Hallym hospitals? W + imagination vs 2.53M + imagination
-(3-seed ensembles): 7-day AUROC of deaths by timing vs 7-day survivors, by landmark and by hospital; calibration."""
 import numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from sklearn.metrics import roc_auc_score as A
 S = (2, 3, 4); d = T.load("mimic_dyn"); st = T.fit_stats(d["x"]); h = T.load("hallym_dyn")
 print("hallym keys", list(h.keys()))
@@ -21,7 +19,7 @@ def cmp(mask_case, mask_ctrl, label):
     print(f"  {label:38s} cases {int(yy.sum()):4d} | small {a['small']:.3f}  W {a['W']:.3f}  W4L {a['W4L']:.3f} | W-small {a['W'] - a['small']:+.3f} [{np.percentile(bs, 2.5):+.3f},{np.percentile(bs, 97.5):+.3f}]")
 surv = ~y
 print("7-day deaths by time from landmark (vs 7-day survivors):")
-dt = te                      # t_event is already the time from the landmark
+dt = te
 for lo, hi in ((0, 24), (24, 48), (48, 96), (96, 168)):
     cmp(y & (dt > lo) & (dt <= hi), surv, f"death in ({lo},{hi}] h")
 print("by landmark:")

@@ -1,13 +1,3 @@
-"""Revision checks on eICU-CRD (aggregates only; no stay/patient identifiers or per-row data are printed or saved).
-
- 1. discharge-weight fallback in the norepinephrine mcg/min -> mcg/kg/min conversion (leakage concern) + sensitivity
- 2. treatment-limitation / comfort-care orders (carePlanGeneral 'Care Limitation', 'Ordered Protocols'='End of life',
-    carePlanEOL) charted at/before the landmark + sensitivity
- 3. low / mid / high testing tertiles (24h, 48h, 7d, in-hospital)
-
-Usage (from src/): python rev_eicu_checks.py [--B 1000] [--tasks 1 2 3]
-Outputs: results/rev/eicu_checks_W.json, paper/notes/rev_eicu_checks.md
-"""
 import os
 import sys
 import json
@@ -21,7 +11,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 os.environ.setdefault("BOOT_JOBS", "32")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from bootstrap_par import boot_metric
 
 ROOT = T.ROOT
@@ -44,9 +34,7 @@ def rd(n):
     return f"read_csv('{RAW}/{n}.csv.gz', header=true, quote='\"', strict_mode=false, sample_size=200000)"
 
 
-# ---------------------------------------------------------------- setup
 def tertile_labels(e):
-    """Same construction as link_eval.low_tertile, returning low/mid/high/None per reassessment row."""
     site = e["site"]
     crit = [7, 13, 14, 16, 20, 21]
     hr = pd.Series(e["m"][:, :, crit].mean((1, 2))).groupby(site).transform("mean").values
@@ -66,7 +54,6 @@ def load_preds(n):
 
 
 def block(y_all, P, site, mask, eps, B, boot=True):
-    """Metrics for six models and bootstrap differences on rows in `mask` (hospital-cluster bootstrap)."""
     res = {"n_rows": int(mask.sum()), "n_hosp": int(len(np.unique(site[mask]))), "eps": {}}
     if mask.sum() == 0:
         return res
@@ -100,7 +87,6 @@ def block(y_all, P, site, mask, eps, B, boot=True):
     return res
 
 
-# ---------------------------------------------------------------- markdown helpers
 def f3(v):
     return f"{v:.3f}"
 
@@ -133,7 +119,6 @@ def md_models(res, eps, title):
     return "\n".join(s) + "\n"
 
 
-# ---------------------------------------------------------------- task 1
 def task1(e, P, low, B, out, md):
     log("task1: SQL")
     coh = f"read_parquet('{ROOT}/data/eicu_cohort72.parquet')"
@@ -165,7 +150,7 @@ def task1(e, P, low, B, out, md):
         low_stays = np.unique(sid[low])
         Amat = np.zeros((len(ust), 74), np.int32)
         m = df[df.sid.isin(ust)]
-        Amat[pos[m.sid.values].values, m.hr.values + 1] = 1   # hour h -> column h+1 (cumulative)
+        Amat[pos[m.sid.values].values, m.hr.values + 1] = 1
         cs = np.cumsum(Amat, 1)
         s_i = pos[sid].values
         lo = np.maximum(L - 48, 0)
@@ -182,7 +167,6 @@ def task1(e, P, low, B, out, md):
         sens_defs[name] = (aff_row, aff_stay_row)
         log(f"task1 {name}: {d}")
     out["task1"] = out1
-    # sensitivity on the strict definition (actual extraction behaviour)
     aff_row, aff_stay = sens_defs["strict_null"]
     ones = np.ones(len(sid), bool)
     sens = {}
@@ -216,19 +200,18 @@ def task1(e, P, low, B, out, md):
 
 
 CORRECTED_SQL = """-- pat: weight must NOT fall back to dischargeweight (post-stay information)
-coalesce(admissionweight, NULL) AS weight          -- i.e. admissionweight only
+coalesce(admissionweight, NULL) AS weight
 ...
 ne AS (
   SELECT i.stay_id, floor(i.o/60)::INT AS hour, 'ne' var,
          max(CASE WHEN dn LIKE '%mcg/kg/min%' THEN rate
                   WHEN dn LIKE '%mcg/min%' AND coalesce(NULLIF(pw, 0), NULLIF(c.weight, 0)) > 0
-                       THEN rate / coalesce(NULLIF(pw, 0), NULLIF(c.weight, 0)) END) AS value   -- infusion weight, else admission weight; else NULL
+                       THEN rate / coalesce(NULLIF(pw, 0), NULLIF(c.weight, 0)) END) AS value
   FROM inf i JOIN cohort c USING (stay_id)
   WHERE (dn LIKE '%norepinephrine%' OR dn LIKE '%levophed%') AND rate IS NOT NULL GROUP BY ALL
 )"""
 
 
-# ---------------------------------------------------------------- task 2
 def task2(e, P, low, B, out, md):
     log("task2: SQL")
     q = f"""SELECT patientunitstayid sid, cplitemoffset ofs,
@@ -248,14 +231,14 @@ def task2(e, P, low, B, out, md):
     first = {}
     for c in cats:
         d = df[df.cat == c].set_index("sid")["ofs"]
-        first[c] = pd.Series(sid).map(d).values.astype(float)     # NaN if never charted
-    prior = {c: (first[c] <= Lmin) for c in cats}                  # NaN comparison -> False
+        first[c] = pd.Series(sid).map(d).values.astype(float)
+    prior = {c: (first[c] <= Lmin) for c in cats}
     prior["comfort_or_withdrawal"] = prior["comfort"] | prior["withdraw"]
     prior["any_limitation"] = np.logical_or.reduce([prior[c] for c in cats])
     groups = ["dnr", "comfort", "withdraw", "comfort_or_withdrawal", "otherlim", "eolrec", "any_limitation"]
     y24 = e["y24"].astype(bool)
     ust = np.unique(sid)
-    last = pd.Series(e["landmark"]).groupby(sid).transform("max").values == e["landmark"]   # latest evaluated landmark per stay
+    last = pd.Series(e["landmark"]).groupby(sid).transform("max").values == e["landmark"]
     cnt = {}
     for g in groups:
         pg = prior[g]
@@ -308,7 +291,6 @@ def task2(e, P, low, B, out, md):
             md.append(md_models(sens[f"{pop}/{var}"], ["y24"], f"{pop} eICU, {var}"))
 
 
-# ---------------------------------------------------------------- task 3
 def task3(e, P, tert, hr, big, B, out, md):
     site = e["site"]
     info = {"formation": "qcut(3) of the hospital-level mean observation rate (channels 7,13,14,16,20,21 of m, mean over window and channels, "
@@ -343,7 +325,7 @@ def main():
     ap.add_argument("--B", type=int, default=1000)
     ap.add_argument("--tasks", type=int, nargs="+", default=[1, 2, 3])
     a = ap.parse_args()
-    d = np.load(f"{ROOT}/data/eicu_dyn_tensor.npz", allow_pickle=True)   # skip x (not needed; slow to decompress)
+    d = np.load(f"{ROOT}/data/eicu_dyn_tensor.npz", allow_pickle=True)
     e = {k: d[k] for k in d.files if k != "x"}
     n = len(e["y24"])
     log(f"eICU dyn rows={n} hospitals={len(np.unique(e['site']))} stays={len(np.unique(e['stay_id']))}")

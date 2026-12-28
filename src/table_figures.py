@@ -1,9 +1,3 @@
-"""Figures 3-7 of the ESWA submission, drawn from the values of the manuscript tables they replace or summarise.
-Fig. 3 observation profiles (old Table 2), Fig. 4 component damage (old Table 3), Fig. 5 gain over the backbone
-(summary of Table 2, old Table 4), Fig. 6 patch-scale steps (old Tables 5 and 6), Fig. 7 source-target trade-off
-(old Table 7). Style follows the calibration and decision-curve figures (DejaVu Serif; method colours of
-utility_figures.py); targets use the source colours of Fig. 2 (eICU-CRD blue, Hallym orange).
-Writes PDF (vector), 1200-dpi PNG and a 600-dpi PNG for embedding into OUT."""
 import os
 import sys
 import numpy as np
@@ -19,8 +13,8 @@ os.makedirs(OUT, exist_ok=True)
 plt.rcParams.update({"font.family": "DejaVu Serif", "font.size": 8, "axes.titlesize": 8.5, "pdf.fonttype": 42,
                      "svg.fonttype": "none"})
 INK, MUTED, FAINT, GRID, BAND = "#0b0b0b", "#52514e", "#9a9893", "#e4e3df", "#f6f5f2"
-EICU, HAL = "#2a6fdb", "#e8622c"                     # source colours of Fig. 2
-JOMS = bool(os.environ.get("PF_JOMS"))               # journal lettering: Arial-metric sans, contrast >= 4.5:1, no transparency
+EICU, HAL = "#2a6fdb", "#e8622c"
+JOMS = bool(os.environ.get("PF_JOMS"))
 HAL_T, EICU_T = ("#a33a0b", "#1f5fc4") if JOMS else (HAL, EICU)
 if JOMS:
     from matplotlib import font_manager
@@ -54,12 +48,11 @@ def save(fig, name):
     plt.close(fig)
 
 
-# =============================================================== Fig. 3  observation profiles at three scales
 def fig3():
     rows = ["MIMIC-IV (development)", "eICU-CRD, low testing", "Hallym, Kangnam", "Hallym, Chuncheon", "Hallym, Hallym",
             "Hallym, Dongtan"]
     rcol = [INK, EICU_T, HAL_T, HAL_T, HAL_T, HAL_T]
-    Y = np.array([0, 1.3, 2.6, 3.6, 4.6, 5.6])           # gaps between sources
+    Y = np.array([0, 1.3, 2.6, 3.6, 4.6, 5.6])
     nan = np.nan
     share = np.array([[.96, .97, .96, 1.00, .97], [.85, .85, .81, .49, .55], [.93, .93, .93, nan, nan],
                       [.32, .33, .99, nan, nan], [.01, .01, .99, nan, nan], [.01, .03, .99, nan, nan]])
@@ -73,7 +66,6 @@ def fig3():
     for ax in (a, b, c):
         ax.set_ylim(Y[-1] + 0.55, -0.55); ax.set_yticks([])
         for sp in ax.spines.values(): sp.set_visible(False)
-    # (a) site: absent variables
     a.barh(Y, absent, height=0.72, color=HAL, alpha=1.0 if JOMS else 0.9)
     for y, v in zip(Y, absent):
         a.text(v + 0.4, y, f"{v}", va="center", ha="left", fontsize=7.2, color=INK if v else MUTED)
@@ -106,12 +98,11 @@ def fig3():
     heat(c, cad, ["BUN", "Sodium", "WBC", "GCS", "Urine\noutput", "SpO$_2$"],
          [(0, 2, "laboratory, 3-h blocks"), (3, 5, "charting and vitals, hours")],
          "(c) Patch\ncadence within those windows")
-    for ax in (a, b, c):                       # titles above the column headers
+    for ax in (a, b, c):
         ax.set_title(ax.get_title(loc="left"), loc="left", pad=36, color=INK, linespacing=1.35)
     save(fig, "Fig3")
 
 
-# =============================================================== Fig. 4  component damage
 def fig4():
     R = [("site", "Absent variables", "H", (-.131, -.157, -.091), (-.179, -.225, -.129), (-.109, -.122, -.093)),
          ("stay", "Charting streams\nremoved per stay", "E", (-.046, -.057, -.031), (-.057, -.093, -.036), (-.043, -.048, -.037)),
@@ -149,7 +140,6 @@ def fig4():
         a.text(0.228, y, r[1], ha="right", va="center", fontsize=7.2, color=INK, transform=tr)
         a.text(0.234, y, "Hallym" if r[2] == "H" else "eICU-CRD", ha="left", va="center", fontsize=6.6,
                color=HAL_T if r[2] == "H" else EICU_T, transform=tr)
-    # scale brackets
     for (y0, y1, s) in ((0, 0, "Site"), (1.5, 3.5, "Stay"), (5.0, 8.0, "Patch")):
         xb = 0.055; a = axes[0]
         a.plot([xb, xb], [y0 - 0.32, y1 + 0.32], color=MUTED, lw=1.0, clip_on=False, transform=tr)
@@ -160,7 +150,6 @@ def fig4():
     save(fig, "Fig4")
 
 
-# =============================================================== Fig. 5  gain over the backbone (Table 2)
 def fig5():
     cats = ["24 h", "In-hospital", "24 h", "48 h", "7 days", "In-hospital"]
     T = {"backbone": [(.914, .318), (.848, .457), (.859, .095), (.826, .130), (.824, .233), (.720, .446)],
@@ -203,7 +192,6 @@ def fig5():
     save(fig, "Fig5")
 
 
-# =============================================================== Fig. 6  patch-scale steps (old Tables 5 and 6)
 def fig6():
     hz = ["24 h", "48 h", "7 days", "In-hosp."]
     dA = {"H": [(.025, .012, .038), (.018, .005, .033), (.011, .001, .023), (.001, -.008, .012)],
@@ -244,7 +232,6 @@ def fig6():
          Line2D([], [], color=MUTED, marker="o", ms=4.6, lw=0, label="with patch-scale steps")]
     fig.legend(handles=h, loc="upper center", ncol=4, frameon=False, fontsize=7.0, bbox_to_anchor=(0.53, 1.0),
                columnspacing=1.4, handletextpad=0.5)
-    # (d) robustness to lowered charting cadence (old Table 6)
     th = [("Backbone", .944, .918, "−0.027", "−0.026", "#008300"),
           ("Generic training", .944, .929, "−0.015", "−0.014", "#e87ba4"),
           ("Profile matching, stay scale only", .948, .936, "−0.012", "−0.012", "#8db8ee"),
@@ -274,11 +261,9 @@ def fig6():
     save(fig, "Fig6")
 
 
-# =============================================================== Fig. 7  source-target trade-off (old Table 7)
 def fig7():
     cats = ["MIMIC-IV development\n(held-out fold)", "eICU-CRD,\nlow testing", "Hallym"]
     base = {"auroc": [.953, .890, .859], "auprc": [.446, .264, .095]}
-    # development differences and 95% patient-cluster bootstrap CI from results/dev_tradeoff_W.json (unrounded)
     dev = {"auroc": [0.0001, 0.0000, 0.0006], "auprc": [(-.0029, -.0168, .0122), (-.0186, -.0362, -.0004), (-.0222, -.0383, -.0055)]}
     mods = [("Generic training", "#e87ba4", "o", True, [(.953, .443), (.899, .271), (.867, .128)]),
             ("Proposed, eICU-CRD target", "#2a78d6", "o", True, [(.953, .427), (.916, .294), (.893, .157)]),

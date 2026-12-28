@@ -1,14 +1,10 @@
-"""Damage decomposition (Table 4) and charting-cadence robustness (Section 6.7) for 30%-trained models.
-Held-out development patients = patients outside the fixed 30% training subset (train.py: RandomState(7)). One profile
-component at a time is set to the target value; the change of 24-h AUROC/AUPRC and in-hospital AUROC is reported per seed.
-Usage: python damage_eval.py PFX OUT   e.g. python damage_eval.py WX damage_W.json   (models {PFX}Rbase, {PFX}gen, {PFX}RselE, {PFX}RfullE)"""
 import sys
 import copy
 import json
 import numpy as np
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 PFX = sys.argv[1] if len(sys.argv) > 1 else "WX"
@@ -61,7 +57,6 @@ for kind, tg, _ in COMP:
 y24, yh = base["y24"], base["yhosp"]
 met = lambda p: (A(y24, p[:, 0]), AP(y24, p[:, 0]), A(yh, p[:, 3]))
 out = {"damage": {}, "robust": {}}
-# damage decomposition: backbone, per seed
 for kind, tg, lab in COMP:
     rows = []
     for s in SEEDS:
@@ -71,7 +66,6 @@ for kind, tg, lab in COMP:
     rows = np.array(rows)
     out["damage"][f"{kind}_{tg}"] = {"label": lab, "target": tg, "per_seed": rows.tolist(), "mean": rows.mean(0).tolist(), "min": rows.min(0).tolist(), "max": rows.max(0).tolist()}
     print(f"{lab:48s} {tg} dAUROC24 {rows[:, 0].mean():+.3f} ({rows[:, 0].min():+.3f},{rows[:, 0].max():+.3f})  dAUPRC24 {rows[:, 1].mean():+.3f}  dAUROChosp {rows[:, 2].mean():+.3f}", flush=True)
-# robustness to charting cadence (eICU-CRD low rate): seed ensembles
 for g, lab in ((f"{PFX}Rbase", "Backbone"), (f"{PFX}gen", "Generic counterfactual training"),
                (f"{PFX}RselE", "Profile matching, stay scale only"), (f"{PFX}RfullE", "Profile matching with charting cadence")):
     import os

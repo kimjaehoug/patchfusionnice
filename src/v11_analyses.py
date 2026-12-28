@@ -1,18 +1,10 @@
-"""Analyses requested in review round 5 (hidden size 256, five seeds).
-(a) Fidelity of imagined records: descriptive observation statistics of the actual target records, unchanged development
-    records, the rate-level variant and the three-scale profile (target profiles, as used for the target half of training),
-    per hospital (Hallym; low-testing eICU-CRD hospitals with >= 500 windows), averaged over hospitals.
-(b) Seed variability: per-seed 24-h AUROC/AUPRC (mean, SD, range) of every method.
-(c) Hospital-level change: per-hospital 24-h AUROC and AUPRC of the proposed model minus the backbone (five-seed
-    ensembles), low-testing eICU-CRD hospitals with >= 10 deaths within 24 h, and each Hallym hospital.
-Writes results/v11_W.json."""
 import json, warnings
 import numpy as np
 warnings.filterwarnings("ignore")
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from link_eval import low_tertile
 from regime import VARS, VIT
 
@@ -22,7 +14,6 @@ d = T.load("mimic_dyn"); st = T.fit_stats(d["x"])
 e = T.load("eicu_dyn"); h = T.load("hallym_dyn"); low = low_tertile(e)
 out = {}
 
-# ---------------- (a) fidelity
 i = rng.permutation(len(d["x"]))[:40000]
 acu = PR.BlockAcuity().fit(d["x"][i], d["yhosp"][i]); dv = PR.estimate(d["x"][i], d["m"][i], acu)
 r_dev = PR.obs_rate(d["m"][i])
@@ -33,7 +24,7 @@ LAB = PR.LAB
 def stats(x, m):
     o = m > 0; lab = o[:, :, LAB]
     act = np.cumsum(o.any(2), 1) > 0
-    tested = lab.any(1)                                                    # [N, L]
+    tested = lab.any(1)
     r = {"lab_window_presence": float(tested.mean()),
          "lab_hourly_rate": float((lab & act[..., None]).sum() / max(act.sum() * len(LAB), 1)),
          "spo2_hourly_rate": float((o[:, :, VIT[3]] & act).sum() / max(act.sum(), 1))}
@@ -78,7 +69,6 @@ for tname, label in (("hallym_dyn:sites", "Hallym"), ("eicu_dyn:low:sites", "eIC
         print(f"  {m_:26s} " + "  ".join(f"{g} {fid[label][g][m_]:.3f}" for g in fid[label]), flush=True)
 out["fidelity"] = fid
 
-# ---------------- (b) seed variability
 G = {"E": {"backbone": "W_base", "reweighting": "W_rwE", "generic": "W_gen", "selection_only": "W_selE", "rate_level": "W_thinE", "proposed": "W_propE"},
      "H": {"backbone": "W_base", "reweighting": "W_rwH", "generic": "W_gen", "selection_only": "W_selH", "rate_level": "W_thinH", "proposed": "W_propH"}}
 sv, HPS = {}, {}
@@ -97,7 +87,6 @@ for t, tags in G.items():
         print(f"[seeds {t}] {g:15s} AUROC {v[:, 0].mean():.3f} ± {v[:, 0].std(ddof=1):.3f} ({v[:, 0].min():.3f}-{v[:, 0].max():.3f})  AUPRC {v[:, 1].mean():.3f} ± {v[:, 1].std(ddof=1):.3f}", flush=True)
 out["seed_variability"] = sv
 
-# ---------------- (c) hospital-level change
 HPc = dict(np.load(f"{T.ROOT}/results/hallym_W_preds.npz"))
 pe = {g: np.mean([np.load(f"{T.ROOT}/results/preds/{tg}_s{s}.npz")["ext"] for s in S], 0)[:, 0] for g, tg in (("backbone", "W_base"), ("proposed", "W_propE"))}
 rows = []

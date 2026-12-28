@@ -1,16 +1,9 @@
-"""Full-data (main design) versions of two pre-registered analyses at the Hallym hospitals.
-(1) Temporal profile freeze (paper/notes/temporal_prereg.md): later-period patients only; backbone W_base, all-period
-    three-scale W_propH and rate-level W_thinH, earlier-period three-scale WF_propHe and rate-level WF_thinHe.
-(2) Post hoc profile refinement (paper/notes/profile_refine_prereg.md): V3 refined three-scale WF_refH versus W_propH,
-    W_thinH and W_base on all Hallym patients, 24-h/48-h/7-day/in-hospital.
-Seeds 2-6 ensembles; patient-cluster bootstrap B = 1000.
-Usage: python full_temporal_refine_eval.py -> results/temporal_full_W.json, results/refine_full_W.json, paper/notes/*.md"""
 import json
 import os
 import numpy as np
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 
 R = T.ROOT
@@ -84,7 +77,6 @@ def main(only_temporal=False, only_refine=False):
     late = np.array([yr[s] >= int(pf["cut"]) for s in h["stay_id"]])
     if only_refine:
         late = None
-    # (1) temporal
     tm = ["backbone", "three_all", "rate_all", "three_early", "rate_early"]
     tc = [] if only_refine else [("three_early", "backbone"), ("rate_early", "backbone"), ("three_early", "three_all"),
           ("rate_early", "rate_all"), ("three_early", "rate_early")]
@@ -97,7 +89,6 @@ def main(only_temporal=False, only_refine=False):
        tres, tm, tc, f"분할 {tres['cut']}년 1월 1일, 이후 환자만 평가 (n = {tres['n']}). 본 설계(전체 개발 데이터, 시드 2–6).")
     if only_temporal:
         return
-    # (2) refinement
     rm = ["backbone", "rate_all", "three_all", "refined"]
     rc = [("refined", "three_all"), ("refined", "rate_all"), ("refined", "backbone")]
     allm = np.ones(len(h["y24"]), bool)

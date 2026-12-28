@@ -1,4 +1,3 @@
-"""Final comparison for the counterfactual-observation study (hour-12 data, 3-seed ensembles, frozen eICU)."""
 import os
 import numpy as np
 import pandas as pd

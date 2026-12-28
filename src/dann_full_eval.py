@@ -1,13 +1,9 @@
-"""Domain-adversarial comparator in the main full-data design (paper/notes/dann_prereg.md; same w = 1).
-WF_dan{H,E} (seeds 2-6) versus backbone W_base, rate-level W_thin{H,E} and three-scale W_prop{H,E}; seed ensembles;
-Hallym patient-cluster and low-testing eICU-CRD hospital-cluster bootstrap, B = 1000.
-Usage: python dann_full_eval.py  -> results/dann_full_W.json, paper/notes/dann_full_results.md"""
 import json
 import os
 import numpy as np
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from link_eval import low_tertile
 

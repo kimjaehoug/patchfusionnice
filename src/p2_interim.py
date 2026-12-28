@@ -1,8 +1,7 @@
-"""Interim: new design (W_p2*) vs main, thinning, backbone on completed seeds only (same seeds for all)."""
 import os, sys
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP

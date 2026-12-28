@@ -1,8 +1,3 @@
-"""Capture-gap stress test: erase the channels that the Hallym source never records (lactate, AG, NE, FiO2, ventilation,
-urine output, GCS) from eICU dynamic landmarks (values NaN, raw masks 0) and score frozen models (no retraining).
-
-Usage: python erase_test.py [--n 60000] group=tag1,tag2,... [group=...]
-"""
 import os
 import sys
 import argparse
@@ -11,7 +6,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 
 V = ["rr", "temp", "hr", "spo2", "sbp", "dbp", "bun", "lactate", "wbc", "hb", "na", "k", "cl", "ph", "be", "ag",
      "ne", "vaso", "fio2", "vent", "uo", "gcs"]

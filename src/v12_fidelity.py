@@ -1,9 +1,3 @@
-"""S15 revised: per-window statistics -> mean over windows within a hospital -> unweighted mean over hospitals.
-Acuity-thirds use the target hospital's boundaries for all records of that hospital. Mean interval uses windows with
->= 2 test hours (share of such windows reported); longest gap runs from the first record of the window. Imagination is
-repeated with three random draws (SD over draws). SpO2: number of hospitals recording SpO2 more often than the
-development data (imagination cannot add observations). Also unique fatal stays per hospital for S17.
-Writes results/v12_fid_W.json."""
 import json, warnings
 import numpy as np
 warnings.filterwarnings("ignore")
@@ -73,7 +67,6 @@ for tname, label in (("hallym_dyn:sites", "Hallym"), ("eicu_dyn:low:sites", "eIC
     print(f"\n[{label}] hospitals {len(sites)}; SpO2 above development at {sp_above}")
     for k in keys:
         print(f"  {k:26s} target {res['target'][k]:.3f} dev {res['development'][k]:.3f} rate {res['rate_level'][k]:.3f}±{res['rate_level_sd'][k]:.3f} three {res['three_scale'][k]:.3f}±{res['three_scale_sd'][k]:.3f}", flush=True)
-# unique fatal stays per hospital (S17)
 e = T.load("eicu_dyn"); h = T.load("hallym_dyn"); low = low_tertile(e)
 fs = {}
 for name, ds, mask in (("hallym", h, np.ones(len(h["y24"]), bool)), ("eicu_low", e, low)):

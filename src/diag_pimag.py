@@ -1,9 +1,3 @@
-"""Why does patch-level restoration hurt? (D1) drop restored patch tokens at inference; (D2) linear probe of the
-laboratory-measured share of each 3-h block, trained on factual MIMIC tokens, applied to factual and restored tokens
-at each site.
-
-Usage: python diag_pimag.py tag1,tag2,tag3
-"""
 import os
 import sys
 import numpy as np
@@ -36,7 +30,7 @@ def run(model, X, drop=False, diag=False, bs=2048):
 
 
 def block_lab_share(xin, starts, ends):
-    m = xin[..., 2 * N:3 * N][..., LAB]                       # raw-observation masks of labs
+    m = xin[..., 2 * N:3 * N][..., LAB]
     return np.stack([m[:, s:e + 1].mean((1, 2)) for s, e in zip(starts, ends)], 1)
 
 
@@ -65,7 +59,7 @@ def main():
             p_drop, _, _ = run(m, X, drop=True)
             share = block_lab_share(X.cpu().numpy(), starts, ends)
             K, dd = Z.shape[1], Z.shape[2]
-            if probe is None:                                  # fit on MIMIC factual tokens
+            if probe is None:
                 probe = Ridge(alpha=1.0).fit(Z.reshape(-1, dd), share.reshape(-1))
             pz = probe.predict(Z.reshape(-1, dd)).reshape(-1, K)
             pm = probe.predict(MU.reshape(-1, dd)).reshape(-1, K)

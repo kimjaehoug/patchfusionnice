@@ -1,7 +1,3 @@
-"""Proxy-label experiment on eICU-CRD: apply the Hallym vital-sign death-time proxy rule where true death times are known.
-Contrasts (rate-backbone, three-backbone) in AUROC under (a) true labels, all rows; (b) true labels, proxy-kept rows;
-(c) proxy labels, proxy-kept rows; and (c)-(a). Low-testing eICU-CRD, 24-h horizon, hospital-cluster bootstrap B = 1000.
-Usage (from src/): python proxy_label_eval.py -> results/proxy_label_W.json, paper/notes/proxy_label_results.md"""
 import json
 import os
 import multiprocessing as mp
@@ -9,28 +5,27 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score as A
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from link_eval import low_tertile
 
 R = T.ROOT
 SEEDS = (2, 3, 4, 5, 6)
 B, NDRAW = 1000, 50
-QS = ((1.0, 0), (0.67, 0), (0.33, 0), (1.0, 6), (1.0, 12))   # (keep probability q, hours of vital records removed before death)
+QS = ((1.0, 0), (0.67, 0), (0.33, 0), (1.0, 6), (1.0, 12))
 TAGS = {"backbone": "W_base", "rate": "W_thinE", "three": "W_propE"}
 ROWS = ["(a) 참 라벨, 전체 행", "(b) 참 라벨, proxy 유지 행", "(c) proxy 라벨, proxy 유지 행", "(c)-(a)"]
 COLS = ["backbone", "rate", "three", "rate-backbone", "three-backbone"]
-G = {}  # shared (fork-inherited) data
+G = {}
 
 
 def stay_proxy(sc, rs):
-    """Proxy death time per dead stay (vector over G['dead'] stays). sc = (q, cut)."""
     q, cut = sc
     if q >= 1.0 and cut == 0:
         tl = G["last"]
     else:
         keep = (rs.rand(len(G["vh"])) < q) if q < 1.0 else np.ones(len(G["vh"]), bool)
         if cut:
-            keep &= G["vh"] + 1.0 <= G["dtrue"][G["vs"]] - cut      # monitoring withdrawn in the last `cut` hours
+            keep &= G["vh"] + 1.0 <= G["dtrue"][G["vs"]] - cut
         mx = np.full(len(G["last"]), -1.0)
         np.maximum.at(mx, G["vs"][keep], G["vh"][keep])
         tl = np.where(mx >= 0, np.minimum(mx + 1.0, G["dtrue"] - cut), np.nan)
@@ -39,8 +34,7 @@ def stay_proxy(sc, rs):
 
 
 def row_labels(pdeath):
-    """Per-row proxy keep mask and proxy y24 given per-stay proxy death times."""
-    pr = G["true_death"].copy()  # alive rows: inf; dead rows w/o parquet info: true death
+    pr = G["true_death"].copy()
     has = G["si"] >= 0
     pr[has] = pdeath[G["si"][has]]
     keep = ~(G["dead"] & (pr <= G["L"]))
@@ -49,7 +43,6 @@ def row_labels(pdeath):
 
 
 def summ(P, y, keep, yp, sel):
-    """4x5 array [rows a,b,c,c-a] x [3 AUROCs, rate-bb, three-bb]; None if a label vector is single-class."""
     sk = sel[keep[sel]]
     ya, yb, yc = y[sel], y[sk], yp[sk]
     if any(v.min() == v.max() for v in (ya, yb, yc)):

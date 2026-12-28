@@ -1,11 +1,7 @@
-"""Full-scale reset x adaptation interaction (hidden size 256, seeds 2-4 for every model):
-gain_R = metric(reset + imagination) - metric(reset, source-only); gain_N likewise without reset;
-interaction = gain_R - gain_N. Paired cluster bootstrap (hospitals in eICU-CRD low testing, patients in Hallym).
-Writes results/full_interaction_W.json."""
 import json
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP

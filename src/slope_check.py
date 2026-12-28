@@ -1,4 +1,3 @@
-"""Window test-selection slope on acuity: development (MIMIC) vs each Hallym hospital fitted freely (label-free)."""
 import numpy as np, warnings
 warnings.filterwarnings("ignore")
 from sklearn.linear_model import LogisticRegression

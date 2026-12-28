@@ -1,10 +1,3 @@
-"""Reset x patch-scale imagination: does the patch-scale component (full vs selection-only imagination) help more with
-the reset encoder than without it? Hallym (patient-cluster bootstrap) and eICU-CRD low-testing tertile (hospital-cluster
-bootstrap), seed ensembles; per-seed differences are printed as well.
-
-Usage: python link_eval.py --pfx X --seeds 2 3 4 5 [--targets H E] [--write]
-  tags: {pfx}{R|N}{full|sel}{H|E}_s{seed}   (R reset, N no reset)
-"""
 from bootstrap_par import boot_diff
 import os
 import sys
@@ -16,7 +9,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 
 EPS = ["y24", "y48", "y168", "yhosp"]
 

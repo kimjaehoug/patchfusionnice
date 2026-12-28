@@ -1,15 +1,9 @@
-"""Transplant test for the reset's Hallym loss. Clue (reset_signal_trace.py): at Hallym only, delta = logit(reset) -
-logit(no reset) falls with respiratory and heart rate (Spearman -0.57 / -0.43; MIMIC-IV -0.04 / +0.06). Candidate
-contexts that differ at Hallym: sparse SpO2 (hourly rate 0.095 vs 0.59) and the never-recorded variables. Low-testing
-eICU-CRD samples (labels available; design data) receive one Hallym observation feature at a time; a cause must
-reproduce both (1) a reset loss in 24-h AUROC and (2) the negative delta correlation with respiratory / heart rate.
-Frozen W_base vs W_noreset, seeds 2-4. Writes results/reset_transplant_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from link_eval import low_tertile
 from sklearn.metrics import roc_auc_score as A
 

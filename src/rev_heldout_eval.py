@@ -1,14 +1,10 @@
-"""Revision (R2 comment 8): eICU-CRD held-out hospital analysis. Aggregates only.
-  python rev_heldout_eval.py sel     -> design selection on D   (results/rev/eicu_heldout_sel_W.json)
-  python rev_heldout_eval.py final [--base_tag W_base --gen_tag W_gen]  -> final models on H and D (results/rev/eicu_heldout_W.json)
-Protocol: paper/notes/rev_eicu_heldout_prereg.md. Hospital-cluster bootstrap B=1000, RandomState(201), common resamples."""
 import os, sys, json, argparse
 import numpy as np
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 os.environ.setdefault("BOOT_JOBS", "16")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric, boot_diff
 

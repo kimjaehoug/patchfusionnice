@@ -1,12 +1,9 @@
-"""Why structure: calibration and discrimination of the three-scale profile (target only) vs rate-level imagination by
-laboratory testing status and window acuity, at low-testing eICU-CRD hospitals and (contrast) the Hallym hospitals.
-Five-seed ensembles; existing predictions. Writes results/structure_mechanism_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from sklearn.metrics import roc_auc_score as A
 S = (2, 3, 4, 5, 6)

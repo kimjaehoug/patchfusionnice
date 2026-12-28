@@ -1,5 +1,3 @@
-"""Fig. 1 (novelty-focused): three-scale observation imagination on a record grid, aligned 6-h units in the encoder,
-and the contrast with reweighting and random augmentation. Schematic; the record is synthetic."""
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -8,7 +6,7 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
 
 OUT = "/home/jbnu/patchfusionnice/paper/ESWA_draft/figures/Figure1_overview.png"
 INK, MUTED, LINE, FILL = "#0b0b0b", "#52514e", "#8a8984", "#f2f1ee"
-SITE, STAY, PATCH = "#008300", "#e87ba4", "#2a78d6"          # validated categorical slots (dataviz validator)
+SITE, STAY, PATCH = "#008300", "#e87ba4", "#2a78d6"
 PATCHF = "#e3eefb"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7.2})
 rng = np.random.RandomState(3)
@@ -19,8 +17,7 @@ obs[0] = True; obs[1] = rng.rand(T) < 0.9
 obs[2, [3, 9, 15, 20, 27, 33, 40, 45]] = True
 obs[3, [5, 17, 29, 41]] = True
 obs[4] = rng.rand(T) < 0.45; obs[5] = rng.rand(T) < 0.7
-# imagined: site = GCS never recorded; stay = lactate not tested in this stay; patch = cadence thinned within patches
-img = obs.copy(); how = np.zeros_like(obs, int)                    # 1 site, 2 stay, 3 patch
+img = obs.copy(); how = np.zeros_like(obs, int)
 img[4] = False; how[4][obs[4]] = 1
 img[2] = False; how[2][obs[2]] = 2
 for p in range(8):
@@ -61,7 +58,6 @@ def grid(ax, x0, y0, w, h, M, how=None, title=None):
 
 fig = plt.figure(figsize=(7.2, 7.0))
 ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
-# ---------------- (a) imagination on the record
 ax.text(0.01, 0.995, "(a) Re-observing a development patient as the target hospital would, at three scales", fontsize=8.6, fontweight="bold", va="top")
 gx, gy, gw, gh = 0.115, 0.715, 0.3, 0.2
 for r, nm in enumerate(ROWS):
@@ -74,7 +70,6 @@ grid(ax, gx2, gy, gw, gh, img, how, title="Imagined record (as the target observ
 arrow(ax, gx + gw + 0.012, gy + gh / 2, gx2 - 0.075, gy + gh / 2, color=INK, lw=1.3, ms=10)
 ax.text((gx + gw + gx2 - 0.075) / 2 + 0.006, gy + gh / 2 + 0.035, "target\nprofile", ha="center", fontsize=6.8, color=INK)
 ax.text((gx + gw + gx2 - 0.075) / 2 + 0.006, gy + gh / 2 - 0.05, "no outcome\nlabels", ha="center", fontsize=6.3, color=MUTED)
-# brackets for scales on the right of the imagined grid
 rh = gh / len(ROWS)
 for r, col, lab in ((4, SITE, "Site: never\nrecorded here"), (2, STAY, "Stay: not tested\nat this acuity"), (5, PATCH, "Patch: lower\ncadence per 6 h")):
     yy = gy + gh - (r + 0.5) * rh
@@ -83,7 +78,6 @@ for r, col, lab in ((4, SITE, "Site: never\nrecorded here"), (2, STAY, "Stay: no
 ax.plot([], [], "o", ms=3, color=INK, label="recorded"); ax.plot([], [], "o", ms=3, mfc="none", mec=MUTED, label="removed by imagination")
 ax.legend(loc="upper left", bbox_to_anchor=(0.115, 0.705), ncol=2, frameon=False, fontsize=6.4, handletextpad=0.3, columnspacing=1.2)
 ax.text(gx, 0.663, "Profile estimated from the target's unlabeled records; each training chunk uses one target hospital's profile (or a random profile).", fontsize=6.4, color=MUTED)
-# ---------------- (b) aligned unit in the encoder
 ax.text(0.01, 0.635, "(b) The 6-h patch is also the unit of the encoder: state resets at the same boundaries", fontsize=8.6, fontweight="bold", va="top")
 ex, ew = 0.13, 0.62
 cw = ew / T
@@ -114,7 +108,6 @@ box(ax, ex, 0.225, ew, 0.045, "Competing-risk head: death within 24 h, 48 h, 7 d
 arrow(ax, ex + ew / 2, 0.29, ex + ew / 2, 0.27, ms=7)
 ax.text(ex + ew + 0.012, yin + 0.015, "patch-scale imagination\n(cadence) shaded", va="center", fontsize=6.2, color=PATCH, linespacing=1.1)
 ax.text(ex + ew + 0.012, ybl + 0.025, "no recurrent state\ncrosses a boundary", va="center", fontsize=6.2, color=PATCH, linespacing=1.1)
-# ---------------- (c) contrast
 ax.text(0.01, 0.19, "(c) How the target hospital's observation process enters training", fontsize=8.6, fontweight="bold", va="top")
 cy, chh = 0.015, 0.145
 box(ax, 0.01, cy, 0.315, chh, "Importance reweighting\n\nweights development samples towards\nthe target's observation patterns;\ncannot represent a variable the target\nnever records (no support)")

@@ -1,8 +1,3 @@
-"""LightGBM on the dynamic 48-h landmark data (flattened 48x88 input), one binary model per endpoint.
-Same fold-0 split / inner validation / full-cohort retrain as train.py --n_folds_run 1; predictions on eICU-CRD and Hallym.
-
-Usage: python train_lgbm_dyn.py --seed 2
-"""
 import json
 import time
 import argparse

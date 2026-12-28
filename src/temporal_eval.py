@@ -1,11 +1,9 @@
-"""Temporal profile freeze at the Hallym hospitals (paper/notes/temporal_prereg.md): late-period patients only.
-Usage: python temporal_eval.py  -> results/temporal_W.json, paper/notes/temporal_results.md"""
 import json
 import os
 import numpy as np
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 
 R = T.ROOT
@@ -23,7 +21,6 @@ CONTRASTS = [("three_early", "backbone"), ("rate_early", "backbone"), ("three_ea
 
 
 def jobs():
-    """job lines for the new models (same flags as the controlled ablations)."""
     out = []
     for tag, prof in NEW.items():
         for s in SEEDS:

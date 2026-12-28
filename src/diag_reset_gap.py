@@ -1,7 +1,5 @@
-"""Why does the no-reset encoder transport better than PatchFusion (source-only, eICU-CRD)? Split the AUPRC/AUROC gap by
-testing tertile, landmark, observation density and pooled vs within-hospital ranking (hospital-cluster bootstrap)."""
 import numpy as np, pandas as pd, train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 from link_eval import low_tertile
 e = T.load("eicu_dyn"); S = (2, 3, 4)
@@ -25,7 +23,6 @@ print("ALL  AUPRC", gap(np.ones(len(y), bool)), "\n     AUROC", gap(np.ones(len(
 for t in ["low", "mid", "high", "small"]: print("tertile", t, gap(tert == t))
 for L in sorted(set(e["landmark"])): print("landmark", L, gap(e["landmark"] == L))
 for q in ["sparse", "medium", "dense"]: print("density", q, gap(dq == q))
-# pooled vs within-hospital ranking (24-h AUROC averaged over hospitals with >=5 deaths, weighted by deaths)
 def within(g):
     r = []
     for s_ in np.unique(site):
@@ -33,5 +30,4 @@ def within(g):
         if y[i].sum() >= 5 and (1 - y[i]).sum() >= 5: r.append((A(y[i], P[g][i, j]), y[i].sum()))
     r = np.array(r); return (r[:, 0] * r[:, 1]).sum() / r[:, 1].sum(), len(r)
 for g in P: print("within-hospital AUROC", g, "%.4f (hospitals %d)" % within(g))
-# lstm vs reset too
 print("LSTM-reset ALL AUPRC", gap(np.ones(len(y), bool), AP, "lstm"))

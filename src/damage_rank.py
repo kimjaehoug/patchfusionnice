@@ -1,7 +1,3 @@
-"""Damage-ranked re-observation, step 1 (paper/notes/damage_guided_prereg.md): damage of all six profile components at
-both targets (backbone WXRbase seeds 2-5, 30,000 held-out development samples, as Fig. 4), applicability, ranking, and
-the training job file for the ranked and all-k subsets. No target outcome label is used.
-Usage: python damage_rank.py  -> results/damage_rank_W.json, src/jobs_dmgsel.txt"""
 import copy
 import itertools
 import json
@@ -9,7 +5,7 @@ import numpy as np
 import train as T
 import obsprofile as PR
 from regime import VARS, VIT
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 SEEDS = (2, 3, 4, 5)

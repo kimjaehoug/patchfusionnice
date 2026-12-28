@@ -1,10 +1,7 @@
-"""Pre-specified comparison (paper/notes/lgbm_reobs_prereg.md): re-observation applied to LightGBM vs the PatchFusion
-encoder. Three-seed ensembles (seeds 2-4); low-testing eICU-CRD (hospital clusters) and Hallym (patient clusters),
-1,000 bootstrap resamples; 24-h / 48-h AUROC and AUPRC, 24-h O/E. Writes results/lgbm_reobs_W.json."""
 import json
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP

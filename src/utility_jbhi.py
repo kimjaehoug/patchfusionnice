@@ -1,6 +1,3 @@
-"""Figure 1 (calibration, 24-h death, risk deciles) and Figure 2 (decision curves) for low-testing eICU-CRD hospitals
-and the Hallym hospitals; hidden-256 models, five-seed ensembles. Palette validated (all pairs) with the dataviz
-validator (five slots, all pairs; the aqua-magenta pair is in the 6-8 CVD band, so line style is the required secondary encoding)."""
 import os
 import numpy as np, matplotlib
 matplotlib.use("Agg")

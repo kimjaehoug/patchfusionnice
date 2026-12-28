@@ -1,7 +1,3 @@
-"""eICU evaluation by hospital testing-intensity tertile (discrimination + calibration-in-the-large).
-
-Usage: python compare_regime.py group=tag1,tag2,... [group=...]   (tags in a group are averaged as an ensemble)
-"""
 import os
 import sys
 import json
@@ -16,7 +12,7 @@ EPS = ["y24", "y48", "y168", "yhosp"]
 
 
 def main(groups):
-    DATA = os.environ.get("PF_DATA", "")                       # "" = hour-12 landmark, "_dyn" = dynamic landmarks
+    DATA = os.environ.get("PF_DATA", "")
     e = np.load(f"{ROOT}/data/eicu{DATA}_tensor.npz", allow_pickle=True)
     site = e["site"] if "site" in e.files else \
         pd.read_parquet(f"{ROOT}/data/eicu_cohort.parquet").sort_values("stay_id")["hospitalid"].values

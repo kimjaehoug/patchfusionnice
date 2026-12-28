@@ -1,8 +1,5 @@
-"""Cause test for the Hallym long-horizon loss of larger models: AUROC drop (factual -> view) on 20k MIMIC-IV patients
-under Hallym-style re-observation (absent-only / cadence-only / full), 24-h and 7-day risk, seed-averaged per group.
-Usage: python sens_profile2.py name=tag1,tag2,tag3 ..."""
 import sys, copy, numpy as np, train as T, obsprofile as PR
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from sklearn.metrics import roc_auc_score as A
 groups = [g.split("=") for g in sys.argv[1:]]
 d = T.load("mimic_dyn"); st = T.fit_stats(d["x"])

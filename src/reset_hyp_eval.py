@@ -1,16 +1,9 @@
-"""Phase 0 of paper/notes/revision_cadence_prereg.md: does the reset protect against within-stay changes but not against
-site-scale absence? Held-out development patients (outside the 30% training subset, as damage_eval.py) are re-observed with
-one kind of change only: (a) the Hallym absent-variable set, (b) Hallym within-stay cadence (laboratory + vital signs),
-(c) low-testing eICU-CRD within-stay cadence (laboratory + charting). Frozen 30%-trained models with reset (WXR*) and
-without (WXN*), four-seed ensembles. Damage = metric(changed) - metric(factual); reset protection = damage(reset) -
-damage(no reset) (> 0: the reset loses less), 95% patient bootstrap CI (1,000). Also the share of 6-h patches whose input
-changes. Writes results/reset_hyp_W.json."""
 import copy
 import json
 import numpy as np
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
@@ -40,10 +33,8 @@ def view(tg, kind, parts):
 
 
 def patch_share(x0, m0, x1, m1):
-    """share of (sample, 6-h patch) whose hourly input (values incl. carried values, masks, availability) changed,
-    among samples with any change"""
     diff = (m0 != m1) | (np.isnan(x0) != np.isnan(x1)) | (np.nan_to_num(x0, nan=0) != np.nan_to_num(x1, nan=0))
-    per = diff.any(2).reshape(len(x0), 8, 6).any(2)                # [N, 8 patches]
+    per = diff.any(2).reshape(len(x0), 8, 6).any(2)
     anyc = per.any(1)
     return float(per[anyc].mean()), float(anyc.mean())
 

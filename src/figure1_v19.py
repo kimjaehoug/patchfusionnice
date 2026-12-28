@@ -1,7 +1,3 @@
-"""Figure 1 (v19): visual-first overview of profile-guided re-observation. Records are drawn as data (curves, observation
-dots, carry-forward steps), the profile as three small charts, the model as a token map, the output as risk curves, and
-panel (b) compares observation maps. Orange = this work; blue = model; gray/black = data. Schematic, synthetic records.
-Writes paper/ESWA_draft/figures/v19/Fig1_overview.{png,pdf}."""
 import os
 import numpy as np
 import matplotlib
@@ -17,15 +13,13 @@ OR, OR_F, BL, BL_F = "#e8622c", "#fde6da", "#2a6fdb", "#e2ecfb"
 H = 48; hh = np.arange(H)
 rs = np.random.RandomState(2)
 
-# ---------------------------------------------------------------- synthetic patient (development) and observation patterns
 hr = 92 + 9 * np.sin(hh / 7.0) + np.cumsum(rs.randn(H)) * 0.8
 sp = 95 - 2.5 * np.sin(hh / 9.0 + 1) + rs.randn(H) * 0.6
 lac_t = np.array([3, 11, 19, 27, 35, 43]); lac_v = np.array([2.1, 2.6, 3.4, 2.9, 2.4, 2.0])
 obs_dev = {"hr": np.ones(H, bool), "sp": rs.rand(H) < 0.92, "gcs": rs.rand(H) < 0.5, "uo": rs.rand(H) < 0.8}
-# what the target hospital records (another patient's pattern) and the re-observation of the development patient
 obs_tgt = {"hr": np.ones(H, bool), "sp": rs.rand(H) < 0.12, "gcs": np.zeros(H, bool), "uo": rs.rand(H) < 0.3}
 keep = {"hr": np.ones(H, bool), "sp": obs_dev["sp"] & (rs.rand(H) < 0.14), "gcs": np.zeros(H, bool), "uo": obs_dev["uo"] & (rs.rand(H) < 0.38)}
-lac_keep = np.array([False, False, True, False, False, False])          # one lactate test kept in this window
+lac_keep = np.array([False, False, True, False, False, False])
 
 
 def style_trace(a):
@@ -34,7 +28,6 @@ def style_trace(a):
 
 
 def record(a, obs, lac_mask, title, removed=None, lac_removed=None, title_c=INK):
-    """four stacked traces: HR (line + dots), SpO2 (line + dots), lactate (dots + carried step), GCS dots"""
     style_trace(a); a.set_ylim(-0.6, 4.3)
     rows = {"hr": 3.4, "sp": 2.3, "lac": 1.2, "gcs": 0.2}
     for key, y0, sig in (("hr", rows["hr"], hr), ("sp", rows["sp"], sp)):
@@ -43,7 +36,6 @@ def record(a, obs, lac_mask, title, removed=None, lac_removed=None, title_c=INK)
         o = obs[key]; a.scatter(hh[o], z[o], s=3.2, color=INK, lw=0, zorder=3)
         if removed is not None:
             r_ = removed[key]; a.scatter(hh[r_], z[r_], s=4.5, facecolor="white", edgecolor=OR, lw=0.45, zorder=3)
-    # lactate: values carried forward for 6 h
     y0 = rows["lac"]; lz = (lac_v - 2.5) / 3.0 + y0
     for k, (t0, v) in enumerate(zip(lac_t, lz)):
         if lac_mask[k]:
@@ -64,14 +56,11 @@ def fa(x0, y0, x1, y1, c=INK, lw=0.8, cs="arc3"):
 
 fig = plt.figure(figsize=(7.2, 4.7))
 fig.text(0.005, 0.975, "(a)", fontsize=8.5, weight="bold", va="top")
-# variable labels for the record panels
 LAB = [("HR", 3.4), ("SpO$_2$", 2.3), ("lactate", 1.2), ("GCS", 0.2)]
-# target record (top left) and development record (bottom left)
 aT = fig.add_axes([0.065, 0.765, 0.205, 0.17]); record(aT, obs_tgt, np.array([False, False, True, False, False, False]), "target hospital $h$ · no labels")
 aD = fig.add_axes([0.065, 0.53, 0.205, 0.17]); record(aD, obs_dev, np.ones(6, bool), "development patient · labeled")
 for a in (aT, aD):
     for lab, y in LAB: a.text(-2.5, y, lab, fontsize=5.6, color=MUTED, ha="right", va="center")
-# profile: three small charts read from the target hospital's unlabeled records
 px, pw = 0.335, 0.075
 fig.text(px + 0.115, 0.958, r"profile $\hat{\pi}_h$", fontsize=7.2, color=OR, ha="center", weight="bold")
 a1 = fig.add_axes([px, 0.80, pw, 0.12])
@@ -88,19 +77,16 @@ for k in range(16):
     a3.add_patch(plt.Rectangle((k, 0.2), 0.8, 0.7, color=OR if np.random.RandomState(50 + k).rand() < 0.25 else "white", ec=GRID, lw=0.3))
 a3.set_title("patch", fontsize=6, color=MUTED, pad=1)
 fa(0.272, 0.85, px - 0.006, 0.85, c=MUTED)
-# re-observation operator
 fig.add_artist(FancyBboxPatch((0.405, 0.575), 0.13, 0.12, boxstyle="round,pad=0,rounding_size=0.012", transform=fig.transFigure, fc=OR_F, ec=OR, lw=1.3))
 fig.text(0.47, 0.648, r"$T_{\hat{\pi}_h}$", fontsize=11, color=OR, ha="center", va="center")
 fig.text(0.47, 0.598, "re-observe", fontsize=6.4, color=OR, ha="center", va="center", weight="bold")
 fa(0.47, 0.755, 0.47, 0.697, c=OR, lw=1.0)
 fa(0.272, 0.61, 0.405, 0.61, c=INK)
-# re-observed development record
 aR = fig.add_axes([0.585, 0.53, 0.205, 0.17])
 removed = {k: obs_dev[k] & ~keep[k] for k in obs_dev}
 record(aR, keep, lac_keep, r"re-observed $\tilde{\mathbf{X}}$ · labels kept", removed=removed, lac_removed=~lac_keep, title_c=OR)
 fa(0.535, 0.61, 0.582, 0.61, c=OR, lw=1.0)
 fig.text(0.587, 0.505, "dropped as hospital $h$ would not record them;\ncarry-forward recomputed", fontsize=5.6, color=MUTED, va="top")
-# model: token map (factual + re-observed) and competing-risk output
 aM = fig.add_axes([0.825, 0.565, 0.06, 0.14])
 tok = np.random.RandomState(5).rand(16, 10)
 aM.imshow(tok, cmap=LinearSegmentedColormap.from_list("b", ["#cfe0fa", BL, "#163f86"]), aspect="auto")
@@ -116,12 +102,10 @@ for sp_ in ("top", "right"): aO.spines[sp_].set_visible(False)
 aO.spines["left"].set_color(FAINT); aO.spines["bottom"].set_color(FAINT); aO.set_xticks([]); aO.set_yticks([])
 aO.set_title("risk", fontsize=6.4, color=INK, pad=1.5); aO.set_xlabel("days", fontsize=5.4, color=MUTED, labelpad=1)
 fa(0.887, 0.635, 0.913, 0.635, c=INK)
-# factual view also enters the model
 fa(0.168, 0.53, 0.855, 0.565, c=FAINT, lw=0.6, cs="arc3,rad=0.26")
 fig.text(0.33, 0.452, r"factual $\mathbf{X}$ with labels $y$", fontsize=5.6, color=FAINT, ha="center")
 fig.text(px + 0.115, 0.775, "unlabeled records only", fontsize=5.8, color=OR, ha="center", va="top")
 
-# ---------------------------------------------------------------- (b) observation maps
 fig.text(0.005, 0.405, "(b)", fontsize=8.5, weight="bold", va="top")
 VARS = ["HR", "SpO$_2$", "lactate", "creat.", "GCS", "UO"]
 r2 = np.random.RandomState(11)
@@ -139,8 +123,8 @@ tgt = np.zeros((6, H), int); tgt[0] = 1; tgt[1] = r2.rand(H) < 0.12; tgt[3, [20]
 reo = dev.copy(); rem = np.zeros_like(dev)
 for r, p in ((1, 0.14), (5, 0.38)):
     k_ = r2.rand(H) < p; rem[r] = dev[r] & ~k_; reo[r] = dev[r] & k_
-rem[2] = dev[2]; reo[2] = 0; rem[2, 19] = 0; reo[2, 19] = 1          # lactate: one test kept in the window
-rem[4] = dev[4]; reo[4] = 0                                            # GCS never recorded
+rem[2] = dev[2]; reo[2] = 0; rem[2, 19] = 0; reo[2, 19] = 1
+rem[4] = dev[4]; reo[4] = 0
 msk = dev.copy(); hole = np.zeros_like(dev); cd = carried(dev)
 for r in range(6):
     drop = r2.rand(H) < (0.6 if r in (1, 2, 3, 4, 5) else 0.0)
@@ -164,7 +148,6 @@ for k, (title, z) in enumerate(maps):
     a.set_yticks(range(6)); a.set_yticklabels(VARS if k == 0 else [], fontsize=5.6, color=MUTED)
     for sp_ in a.spines.values(): sp_.set_color(OR if k == 2 else GRID); sp_.set_linewidth(1.1 if k == 2 else 0.5)
     a.set_title(title, fontsize=6.6, color=OR if k == 2 else INK, pad=2)
-# result inset: Korean hospitals
 aB = fig.add_axes([0.855, 0.13, 0.12, 0.19])
 aB.barh([1, 0], [0.045, 0.016], color=[OR, "#c9c7c1"], height=0.55)
 aB.errorbar([0.045, 0.016], [1, 0], xerr=[[0.024, 0.027], [0.024, 0.026]], fmt="none", ecolor=MUTED, elinewidth=0.6, capsize=1.5)
@@ -173,7 +156,6 @@ aB.axvline(0, color=MUTED, lw=0.5); aB.set_xlim(-0.015, 0.075); aB.set_xticks([0
 for sp_ in ("top", "right", "left"): aB.spines[sp_].set_visible(False)
 aB.spines["bottom"].set_color(FAINT)
 aB.set_title("Korean hospitals:\nΔ 24-h AUROC", fontsize=6.2, color=INK, pad=2)
-# legend for (b)
 lx, ly = 0.065, 0.03
 for k, (c, lab) in enumerate([(INK, "recorded"), ("#cfcdc7", "carried forward"), (OR, "removed by re-observation"), ("#f3c3ad", "hole left by masking")]):
     fig.add_artist(plt.Rectangle((lx + k * 0.17, ly), 0.012, 0.022, transform=fig.transFigure, color=c, ec=GRID, lw=0.3))

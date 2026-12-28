@@ -1,6 +1,3 @@
-"""eICU-CRD 2.0: per in-hospital-death stay, true death time, start of calendar day of death, and all vital-record hours.
-Outputs patient-level derived data to data/derived/eicu_deathtime.parquet (git-ignored); prints aggregates only.
-"""
 import os
 import sys
 import time

@@ -1,9 +1,3 @@
-"""Summarise the formal runs (three-seed ensembles) for the manuscript: eICU-CRD all hospitals and low-testing tertile,
-Hallym four hospitals, development fold-0 OOF. Writes results/formal_summary.json.
-
-Usage: python formal_summary.py            (transport study)
-       python formal_summary.py --enc      (encoder design study -> results/encoder_summary.json)
-"""
 from bootstrap_par import boot_metric
 import os
 import re
@@ -16,7 +10,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 
 ROOT = T.ROOT
 SEEDS = [2, 3, 4, 5, 6]
@@ -27,7 +21,6 @@ ENC = {"patchfusion": "F_base", "no_reset": "E_noreset", "reversal": "E_rev", "p
        "transformer": "E_transformer", "patchtst": "E_patchtst", "grud": "E_grud", "lgtrl": "E_lgtrl",
        "hipatch": "E_hipatch", "tbal": "E_tbal", "raindrop": "E_raindrop", "lightgbm": "F_lgbm"}
 EPS = ["y24", "y48", "y168", "yhosp"]
-# --wide: final model with the wider recurrent patch encoder (LSTM 256); comparators keep their own sizes
 if "--wide" in sys.argv:
     GROUPS = {g: p.replace("F_", "W_") for g, p in GROUPS.items()}
     GROUPS["generic"] = "W_gen"
@@ -35,7 +28,7 @@ if "--wide" in sys.argv:
            "p_linear": "WE_plinear", "p_mean": "WE_pmean", "p_shuffle": "WE_pshuffle"}
 
 
-ENC_SEEDS = [2, 3, 4]                                   # encoder study: three seeds for every encoder, incl. PatchFusion
+ENC_SEEDS = [2, 3, 4]
 
 
 def tags(pfx, seeds=None):
@@ -47,7 +40,7 @@ def main():
     groups = ENC if enc else GROUPS
     e = T.load("eicu_dyn")
     site = e["site"]
-    crit = [7, 13, 14, 16, 20, 21]                     # lactate ph be ne uo gcs
+    crit = [7, 13, 14, 16, 20, 21]
     hr = pd.Series(e["m"][:, :, crit].mean((1, 2))).groupby(site).transform("mean").values
     big = pd.Series(1, index=site).groupby(level=0).transform("size").values >= 200
     tert = np.full(len(hr), None, object)
@@ -83,7 +76,7 @@ def main():
             for ep, a_, b_ in re.findall(r"OOF (y\w+): AUROC=([\d.]+) AUPRC=([\d.]+)", txt):
                 oof[ep].append((float(a_), float(b_)))
         po_ = [np.load(f"{ROOT}/results/preds/{t}.npz") for t in tg]
-        if all("oof" in z.files for z in po_):          # seed ensemble on the held-out fold (as for eICU-CRD and Hallym)
+        if all("oof" in z.files for z in po_):
             po_ = np.nanmean([z["oof"] for z in po_], 0)
             ok_ = ~np.isnan(po_[:, 0])
             for j, ep in enumerate(EPS):
@@ -100,7 +93,7 @@ def main():
             keep[g] = {"mimic": po, "eicu": pe, "hallym": ph}
         print(g, len(tg), " ".join(f"{k}={v[0]:.3f}/{v[1]:.3f}" for k, v in r.items() if k.endswith("y24")))
         torch.cuda.empty_cache()
-    if enc and "patchfusion" in keep:                  # paired cluster bootstrap of differences to PatchFusion
+    if enc and "patchfusion" in keep:
         te = ~np.isnan(keep["patchfusion"]["mimic"][:, 0])
         sets = {"mimic": (d, te, d["subject_id"][te]), "eicu": (e, np.ones(len(site), bool), site),
                 "hallym": (h, np.ones(len(h["y24"]), bool), h["subject_id"])}

@@ -1,8 +1,3 @@
-"""Design (D) / held-out (H) split of the 89 low-testing eICU-CRD hospitals, Online Resource 1, Section S28.
-Low-tertile hospitals sorted by (number of samples, id); adjacent pairs; RandomState(2027).randint(2) per pair (0: first to D);
-the unpaired largest hospital by one more draw. Run before any S28 training.
-
-Usage (from src/): python rev_heldout_split.py  -> results/rev/eicu_split.json (git-ignored)"""
 import json
 import os
 import numpy as np
@@ -13,7 +8,7 @@ e = T.load("eicu_dyn")
 low = low_tertile(e)
 site = e["site"][low]
 ids, cnt = np.unique(site, return_counts=True)
-order = np.lexsort((ids, cnt))                            # by size, then id
+order = np.lexsort((ids, cnt))
 ids, cnt = ids[order], cnt[order]
 rs = np.random.RandomState(2027)
 D, H = [], []

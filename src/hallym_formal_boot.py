@@ -1,6 +1,5 @@
-"""Paired patient-cluster bootstrap of formal (full-data) models at the Hallym hospitals, all available seeds."""
 import os, numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 d = T.load("mimic_dyn"); st = T.fit_stats(d["x"]); h = T.load("hallym_dyn")
 S = [s for s in (2, 3, 4, 5, 6)]

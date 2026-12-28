@@ -1,8 +1,6 @@
-"""Reset x patch-scale imagination: interaction = (full - sel | reset) - (full - sel | no reset), all horizons,
-paired cluster bootstrap; also the reset effect under full imagination. Writes into results/link_summary.json['interaction']."""
 from bootstrap_par import boot_diff
 import sys, json, numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 S = (2, 3, 4, 5)

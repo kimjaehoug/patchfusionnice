@@ -1,13 +1,9 @@
-"""Domain-adversarial comparator evaluation (paper/notes/dann_prereg.md).
-DANN (WDAN{H,E}, seeds 2-5) versus backbone (WXRbase) and full re-observation (WXRfull{H,E}) of the same controlled
-setting; seed ensembles; Hallym patient-cluster and low-testing eICU-CRD hospital-cluster bootstrap, B = 1000.
-Usage: python dann_eval.py  -> results/dann_W.json, paper/notes/dann_results.md"""
 import json
 import os
 import numpy as np
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from link_eval import low_tertile
 

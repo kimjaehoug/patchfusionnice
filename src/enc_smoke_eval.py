@@ -1,7 +1,5 @@
-"""Encoder smoke: source-only variants vs the reset (XRbase) and no-reset (XNbase) backbones, same protocol (30%, 10 epochs).
-eICU-CRD all hospitals (hospital-cluster bootstrap of the difference to XRbase) and Hallym; seed ensembles."""
 import sys, os, numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 S = [int(x) for x in sys.argv[1].split(",")] if len(sys.argv) > 1 else [2, 3]
 G = ["XRbase", "XNbase", "ES", "EH", "ESH", "EL4", "EQ", "EW"] + sys.argv[2:]

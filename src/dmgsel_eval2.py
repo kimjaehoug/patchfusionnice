@@ -1,6 +1,3 @@
-"""Damage-guided selective re-observation v2 evaluation (paper/notes/damage_guided_prereg_v2.md).
-Greedy prefixes k = 1..6 versus backbone and full; greedy k = 1 / 2 versus all singles / pairs (seeds 2-5 ensembles).
-Usage: python dmgsel_eval2.py  -> results/dmgsel2_W.json, paper/notes/damage_guided_results_v2.md"""
 import itertools
 import json
 import os
@@ -8,7 +5,7 @@ import shlex
 import numpy as np
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from link_eval import low_tertile
 

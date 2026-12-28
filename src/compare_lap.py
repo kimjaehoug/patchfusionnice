@@ -1,7 +1,3 @@
-"""Compare multi-horizon models on frozen eICU (paired bootstrap vs reference) and decedent timing discrimination.
-
-Usage: python compare_lap.py ref_tag tag1 [tag2 ...]
-"""
 import os
 import sys
 import numpy as np

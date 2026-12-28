@@ -1,4 +1,3 @@
-"""LightGBM on the flattened 12x66 tensor; same folds / inner split / external protocol as train.py."""
 import json
 import time
 import numpy as np

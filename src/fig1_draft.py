@@ -1,6 +1,3 @@
-"""Figure 1, step 2 (structure draft): story = (a) problem -> (b) the procedure in three numbered steps -> (c) what
-re-observation produces. Plain boxes, arrows and dot timelines only; styling comes in step 3.
-Writes paper/ESWA_draft/figures/draft/Fig1_draft.png."""
 import os
 import numpy as np
 import matplotlib
@@ -27,7 +24,6 @@ def t(x, y, s, size=7, c=INK, ha="center", **k):
 
 
 def timeline(x, y, w, rows, label=None):
-    """rows: list of 0/1 arrays (one per variable); draws dots on a faint line"""
     n = len(rows[0]); dx = w / n
     for r, row in enumerate(rows):
         yy = y - r * 1.5
@@ -42,7 +38,6 @@ N = 16
 dense = [np.ones(N, int), (rs.rand(N) < 0.85).astype(int), (rs.rand(N) < 0.6).astype(int)]
 sparse = [np.ones(N, int), (rs.rand(N) < 0.15).astype(int), np.zeros(N, int)]
 
-# ---------------------------------------------------------------- (a) problem
 t(0.8, 62.0, "(a) The problem", 8.2, ha="left", weight="bold")
 t(0.8, 59.0, "Hospitals record the same patient differently", 6.8, MUTED, ha="left")
 timeline(10.0, 54.6, 17.0, dense, "development\nhospital")
@@ -54,7 +49,6 @@ t(26.0, 37.4, "applied to", 6.0, MUTED); t(26.0, 35.2, "sparse records", 6.0, MU
 t(18.5, 27.0, "→ loses accuracy at the target", 6.8, OR)
 ax.plot([31.5, 31.5], [24, 63], color=GRID, lw=0.8)
 
-# ---------------------------------------------------------------- (b) procedure, three steps
 t(33.5, 62.0, "(b) Our procedure: read → re-observe → train", 8.2, ha="left", weight="bold")
 lanes = [("①", "Read how the target hospital observes", "no outcome labels", 55.0),
          ("②", "Re-observe development patients the same way", "labels kept", 44.0),
@@ -63,13 +57,11 @@ for num, title, note, y in lanes:
     t(33.5, y + 3.2, num, 8.4, OR if num != "③" else BL, ha="left", weight="bold")
     t(36.3, y + 3.2, title, 7.0, ha="left")
     if note: t(98.8, y + 3.2, note, 6.2, OR, ha="right")
-# step 1: target record -> profile
 timeline(36.5, 55.6, 14.0, sparse); t(43.5, 50.9, "target records", 6.0, MUTED)
 arrow(51.5, 54.1, 56.5, 54.1)
 box(56.5, 50.8, 21.0, 6.6, OR_F, OR, 1.1)
 t(67.0, 55.6, "observation profile", 7.0, weight="bold")
 t(67.0, 52.6, "what · for whom · how often", 6.2, MUTED)
-# step 2: development record -> re-observe -> re-observed record
 timeline(36.5, 44.6, 14.0, dense); t(43.5, 39.9, "development records", 6.0, MUTED)
 arrow(51.5, 43.1, 60.0, 43.1)
 box(60.0, 40.2, 14.0, 5.8, OR_F, OR, 1.1); t(67.0, 43.1, "re-observe", 7.0, weight="bold")
@@ -77,7 +69,6 @@ arrow(67.0, 50.8, 67.0, 46.0, c=OR)
 arrow(74.0, 43.1, 80.5, 43.1)
 reob = [dense[0], dense[1] * (rs.rand(N) < 0.18), np.zeros(N, int)]
 timeline(81.0, 44.6, 14.0, reob); t(88.0, 39.9, "looks like the target", 6.0, OR)
-# step 3: both records -> model -> target hospital
 box(36.5, 28.8, 14.0, 5.6, "white", GRID); t(43.5, 31.6, "development +\nre-observed", 6.2)
 arrow(50.5, 31.6, 60.0, 31.6)
 box(60.0, 28.8, 14.0, 5.6, BL_F, BL); t(67.0, 31.6, "model", 7.0)
@@ -85,7 +76,6 @@ arrow(74.0, 31.6, 80.5, 31.6)
 box(80.5, 28.8, 14.5, 5.6, "white", GRID); t(87.75, 31.6, "target hospital", 6.4)
 ax.plot([0.8, 99.2], [24.0, 24.0], color=GRID, lw=0.8)
 
-# ---------------------------------------------------------------- (c) what re-observation produces
 t(0.8, 21.6, "(c) What re-observation produces", 8.2, ha="left", weight="bold")
 t(0.8, 18.8, "A test removed takes its carried-forward hours with it, so the record looks like one a real hospital keeps", 6.6, MUTED, ha="left")
 CW = 1.55

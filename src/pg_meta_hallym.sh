@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Read-only metadata search (schemas, tables, column names only — no row data) on the local PostgreSQL.
-# Looks for anything that could hold ICU admission / transfer timestamps.
 set -uo pipefail
 pg_ro() {
   if [ -n "${SUDO_PW:-}" ]; then

@@ -1,9 +1,3 @@
-"""Calendar period of each Hallym stay for the temporal profile-freeze analysis (paper/notes/temporal_prereg.md).
-Reads the extraction cohort (onset of ICU-level care, t0), writes data/hallym_period.npz (stay_id, year, cutoff) and
-prints only aggregate counts per year and hospital (cells < 10 shown as <10).
-Cutoff rule (fixed before any model is trained): the latest 1 January boundary Y such that stays with t0 >= Y contain
-at least one third of the stays with death within 24 h of a landmark.
-Usage: python hallym_period.py"""
 import numpy as np
 import pandas as pd
 import train as T

@@ -1,5 +1,3 @@
-"""Label-free, per-hospital choice between three-scale and rate-level re-observation by fidelity (C2ST).
-Plan: paper/notes/fidelity_rule_prereg.md. Writes results/fidelity_rule_W.json."""
 import json, warnings
 import numpy as np
 import pandas as pd
@@ -9,14 +7,14 @@ from sklearn.model_selection import cross_val_predict, StratifiedKFold
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP, roc_auc_score
 import train as T
 import obsprofile as PR
-from eval_hallym import boot_idx, frozen_preds
+from eval_common import boot_idx, frozen_preds
 from bootstrap_par import boot_metric
 rng = np.random.RandomState(0)
 d = T.load("mimic_dyn"); i0 = rng.permutation(len(d["x"]))[:40000]
 acu = PR.BlockAcuity().fit(d["x"][i0], d["yhosp"][i0]); dv = PR.estimate(d["x"][i0], d["m"][i0], acu)
 pool = rng.permutation(np.setdiff1d(np.arange(len(d["x"])), i0)); r_dev = PR.obs_rate(d["m"][i0])
 src = open(f"{T.ROOT}/src/c2st_fidelity.py").read()
-exec(src[src.index("def feats"):src.index("out = {}")])          # feats() and c2st() exactly as Supplementary S15
+exec(src[src.index("def feats"):src.index("out = {}")])
 S5 = (2, 3, 4, 5, 6); st = T.fit_stats(d["x"])
 
 

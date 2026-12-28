@@ -1,11 +1,3 @@
-"""Feasibility of footprint-certified PatchFusion on the hour-12 data (fold 0 of the main protocol, frozen eICU).
-
-Threat set: within one 3-hour window (0-3, 3-6, 6-9 or 9-12 h) any subset of sparse-variable measurements may be missing,
-with persistence re-imputation. Training adds kappa * (certified CIF width for y24 and yhosp) under a randomly drawn
-window per sample (kappa ramped over the first epochs). Certification on eICU is done in float64.
-
-Usage: python cert_train.py --tag NAME --kappa 1.0 [--state reset|carry] [--seed 2]
-"""
 import argparse
 import json
 import os
@@ -23,17 +15,13 @@ WINDOWS = [(0, 3), (3, 6), (6, 9), (9, 12)]
 
 
 def capture_box(X, win, wlen, cvars, n_val=22):
-    """GPU threat box for capture/documentation gaps of carry-0 variables: any subset of their observations with hour
-    in [win*wlen, (win+1)*wlen) may be missing. A deleted observation at hour t moves value/mask at t to (0, 0) and the
-    first differences at t and t+1 to 0, so each affected cell's interval is the hull of its value and 0.
-    X: [B,T,66]; win: [B] window index."""
     B, Tn, _ = X.shape
     hours = torch.arange(Tn, device=X.device)[None]
     a = (win * wlen)[:, None]
-    inw = (hours >= a) & (hours < a + wlen)                               # [B,T]
+    inw = (hours >= a) & (hours < a + wlen)
     lo, hi = X.clone(), X.clone()
     for c in cvars:
-        obs = (X[:, :, 2 * n_val + c] > 0) & inw                            # deletable observations
+        obs = (X[:, :, 2 * n_val + c] > 0) & inw
         nxt = torch.zeros_like(obs)
         nxt[:, 1:] = obs[:, :-1]
         for ch, cells in ((c, obs), (n_val + c, obs | nxt), (2 * n_val + c, obs)):
@@ -49,7 +37,7 @@ def boxes(d, idx, stats, dev):
         bx = CF.input_box(*CF.window_threat(d["x"][idx], d["m"][idx], a, b), stats, avail=False)
         out_lo.append(bx.lo)
         out_hi.append(bx.hi)
-    return torch.stack(out_lo).to(dev), torch.stack(out_hi).to(dev)          # [W,N,T,C]
+    return torch.stack(out_lo).to(dev), torch.stack(out_hi).to(dev)
 
 
 def main():
@@ -62,9 +50,9 @@ def main():
     ap.add_argument("--ramp", type=int, default=5)
     ap.add_argument("--n_cert", type=int, default=20000)
     ap.add_argument("--bs", type=int, default=300)
-    ap.add_argument("--cert_bs", type=int, default=0)       # bound the certified-width term on a random sub-batch (memory)
-    ap.add_argument("--data", default="")                  # "" hour-12, "_dyn" dynamic landmarks (T=48)
-    ap.add_argument("--threat", default="labs")            # labs: 3-h windows, all sparse vars; capture: 6-h windows, GCS/UO/NE
+    ap.add_argument("--cert_bs", type=int, default=0)
+    ap.add_argument("--data", default="")
+    ap.add_argument("--threat", default="labs")
     a = ap.parse_args()
     T.LOG = f"{T.ROOT}/logs/train/{a.tag}.log"
     dev = torch.device("cuda")
@@ -111,7 +99,7 @@ def main():
                 w = torch.randint(0, nwin, (len(b),), generator=g).to(dev)
                 xb = CF.Box(blo[w, b], bhi[w, b]) if a.threat == "labs" else capture_box(tr[0][b], w, wlen, cap)
                 lo, hi, zl = CF.cert_bounds(model, xb, return_logits=True)
-                wv = torch.log1p(zl.hi - zl.lo).mean()                 # non-saturating certified-width surrogate
+                wv = torch.log1p(zl.hi - zl.lo).mean()
                 loss = loss + kap * wv
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -122,7 +110,7 @@ def main():
         P = T.predict("hpf_noq", model, va[0])
         s = float(np.mean([average_precision_score(Yva[:, j], P[:, j]) for j in range(4)]))
         mark = ""
-        if s > best and ep >= a.ramp:                        # select only once the certification term is at full weight
+        if s > best and ep >= a.ramp:
             best, bad, mark = s, 0, " *best"
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
         elif ep >= a.ramp:
@@ -133,15 +121,14 @@ def main():
             break
     model.load_state_dict(best_state)
     model.eval()
-    # ---------------- evaluation: clean eICU metrics + certification (float64) on a random eICU subset
     Pe = np.concatenate([T.predict("hpf_noq", model, T.tensors(e, np.arange(k, min(k + 20000, len(e["x"]))), stats, dev)[0])
-                         for k in range(0, len(e["x"]), 20000)])          # chunked: keeps GPU memory flat
+                         for k in range(0, len(e["x"]), 20000)])
     res = {"tag": a.tag, "kappa": a.kappa, "state": a.state, "seed": a.seed, "data": a.data, "threat": a.threat}
     for j, ep_ in enumerate(T.ENDPOINTS):
         res[f"ext_{ep_}_auroc"] = float(roc_auc_score(e[ep_], Pe[:, j]))
         res[f"ext_{ep_}_auprc"] = float(average_precision_score(e[ep_], Pe[:, j]))
     Pv = T.predict("hpf_noq", model, va[0])
-    thr = float(np.quantile(Pv[:, 3], 0.9))                     # alert = top-10% development risk (yhosp)
+    thr = float(np.quantile(Pv[:, 3], 0.9))
     sub = np.random.RandomState(7).choice(len(e["x"]), a.n_cert, replace=False)
     m64 = model.double()
     lo_all, hi_all = [], []
@@ -163,7 +150,7 @@ def main():
                 his.append(hi[:, 3].cpu().numpy())
             lo_all.append(np.concatenate(los))
             hi_all.append(np.concatenate(his))
-    lo_all, hi_all = np.stack(lo_all), np.stack(hi_all)                  # [W, n]
+    lo_all, hi_all = np.stack(lo_all), np.stack(hi_all)
     p = Pe[sub, 3]
     stable = ((hi_all < thr) | (lo_all >= thr)).all(0)
     res.update(alert_thr=thr, cert_width_median=float(np.median(hi_all - lo_all)),

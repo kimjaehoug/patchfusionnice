@@ -1,11 +1,8 @@
-"""Where does the three-scale profile beat rate-level imagination at low-testing eICU-CRD hospitals: windows with or
-without Glasgow Coma Scale / urine-output streams, and with or without laboratory tests (five-seed ensembles, target
-profiles only; hospital-cluster bootstrap, 1,000). Writes results/stream_strata_W.json."""
 import json
 import numpy as np
 import train as T
 import obsprofile as PR
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A

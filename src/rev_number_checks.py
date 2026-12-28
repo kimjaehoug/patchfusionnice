@@ -1,9 +1,3 @@
-"""Revision analysis 3: number checks (aggregates only; no per-row output). Writes results/rev/number_checks.json.
- a. unrounded deployable-threshold alert rates (Hallym, low-testing eICU-CRD) and their difference
- b. Table 3 LightGBM Hallym 24-h AUPRC difference with patient-cluster CI (recomputed from saved predictions)
- c. Table 4 vs Table S2 low-testing eICU three-scale(target only) - rate-level 24-h AUPRC interval
- d. Hallym in-hospital death counts and the vital-sign-record rule (read-only replica of extract_hallym.py logic)
-"""
 import os
 import sys
 import json
@@ -14,7 +8,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric, boot_diff
 
@@ -41,7 +35,6 @@ low = low_tertile(e)
 P = dict(np.load(f"{ROOT}/results/hallym_W_preds.npz"))
 print(f"loaded {time.time() - t0:.0f}s", flush=True)
 
-# ------------------------------------------------------------------------------------------------------------- 3a
 res = {}
 util = json.load(open(f"{ROOT}/results/utility_W.json"))
 for tgt, (tb, tp_) in (("hallym", ("W_base", "W_propH")), ("eicu_low", ("W_base", "W_propE"))):
@@ -69,7 +62,6 @@ for tgt, (tb, tp_) in (("hallym", ("W_base", "W_propH")), ("eicu_low", ("W_base"
           f"[{r['diff_ci95_pct_points'][0]:.2f},{r['diff_ci95_pct_points'][1]:.2f}]  diff of rounded 1-dp rates {r['diff_from_rounded_rates_1dp']:.1f}", flush=True)
 out["3a_alert_rates"] = res
 
-# ------------------------------------------------------------------------------------------------------------- 3b
 LG = {"lgbm_src": "F_lgbm", "lgbm_rate": "L_rateH", "lgbm_three": "L_threeH"}
 PL = {g: np.mean([np.load(f"{ROOT}/results/preds/{tag}_s{s}.npz")["hal"] for s in (2, 3, 4)], 0) for g, tag in LG.items()}
 y = h["y24"]
@@ -86,7 +78,6 @@ r["table3_printed"] = "AUROC +0.024 (-0.014 to +0.062); AUPRC printed as '0.187 
 out["3b_lgbm_hallym"] = r
 print("[3b]", {k: [round(x, 4) for x in v] for k, v in r.items() if k.endswith("lgbm_src_auprc") or k.endswith("lgbm_src_auroc")}, flush=True)
 
-# ------------------------------------------------------------------------------------------------------------- 3c
 site_raw = e["site"]
 site_str = np.asarray(e["site"]).astype(str)
 Pt, Pr = ens_ext("W_propTE"), ens_ext("W_thinE")
@@ -120,12 +111,11 @@ for name, mask in (("low_all", low), ("low_ge500", m500)):
           flush=True)
 out["3c_table4_vs_S2"] = res
 
-# ------------------------------------------------------------------------------------------------------------- 3d
 os.environ["PF_HOURS"] = "72"
 os.environ["PF_ROOT"] = ROOT
 src = open(f"{ROOT}/src/extract_hallym.py").read()
 ns = {"__file__": f"{ROOT}/src/extract_hallym.py"}
-exec(src[:src.index("cohorts, longs, funnel")], ns)                # ts, rd, onset, icu_end, SITES (read-only helpers)
+exec(src[:src.index("cohorts, longs, funnel")], ns)
 ts_, rd_, onset_ = ns["ts"], ns["rd"], ns["onset"]
 rows = []
 for s in ns["SITES"]:

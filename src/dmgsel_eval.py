@@ -1,7 +1,3 @@
-"""Damage-ranked re-observation, step 2 (paper/notes/damage_guided_prereg.md): evaluate top-2 / top-3 / all 2-subsets
-against the backbone (WXRbase) and full re-observation (WXRfull{H,E}). Seed ensembles; Hallym patient-cluster and
-low-testing eICU-CRD hospital-cluster bootstrap (B = 1000).
-Usage: python dmgsel_eval.py  -> results/dmgsel_W.json, paper/notes/damage_guided_results.md"""
 import json
 import os
 import shlex
@@ -9,7 +5,7 @@ import numpy as np
 from scipy.stats import spearmanr
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from link_eval import low_tertile
 
@@ -24,7 +20,6 @@ code = lambda comps: "".join(CODE[c] for c in sorted(comps, key=list(CODE).index
 
 
 def register():
-    """append quick-run records of finished WD jobs so that frozen_preds can rebuild the models"""
     p = f"{R}/results/runs_quick.jsonl"
     have = {json.loads(l)["tag"] for l in open(p) if l.strip()}
     with open(p, "a") as fh:

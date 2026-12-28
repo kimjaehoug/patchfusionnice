@@ -1,9 +1,3 @@
-"""Revision analysis: frozen models on Hallym patients older than 80 (AGE_MIN=81), no retraining, no recalibration.
-Cohort/tensor: rev_extract_hallym_age.py (AGE_MIN=81, PF_SUFFIX=_age81, PF_HOURS=72) + build_dynamic.py hallym_age81.
-Models: five-seed (s2..s6) mean ensembles W_base, W_gen, W_rwH, W_thinH, W_propH (profiles from the 18-80 cohort).
-Outputs: results/rev/hallym_age81_W.json, paper/notes/rev_hallym_age81.md. Only aggregates are written.
-Usage (from src/): ~/.venv/bin/python rev_hallym_age_eval.py [B]
-"""
 import os
 import sys
 import json
@@ -12,7 +6,7 @@ import numpy as np
 import pandas as pd
 import torch
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 t_start = time.time()
@@ -25,11 +19,11 @@ CONTRASTS = {"rate-backbone": ("rate", "backbone"), "three-backbone": ("three", 
              "rate-generic": ("rate", "generic"), "three-generic": ("three", "generic")}
 free = torch.cuda.mem_get_info()[0] / 2 ** 30 if torch.cuda.is_available() else 0
 dev = "cuda" if free >= 2.0 else "cpu"
-dev = "cpu"        # the GPUs are shared with running vLLM jobs; 5 x 5 small models run comfortably on CPU
+dev = "cpu"
 print("device", dev, f"(cuda free {free:.2f} GiB)", flush=True)
 
 
-def calib(y, p):                                   # copied from clinical_utility.py
+def calib(y, p):
     lp = np.log(np.clip(p, 1e-6, 1 - 1e-6) / np.clip(1 - p, 1e-6, 1))
     b = np.zeros(2)
     X = np.c_[np.ones_like(lp), lp]
@@ -59,14 +53,12 @@ P = {}
 for g, tag in MODELS.items():
     P[g] = ens(tag, ext)
     print(" over-80", g, tag, round(time.time() - t_start), "s", flush=True)
-# original 18-80 cohort: cached ensembles for four models, W_rwH computed here; W_base recomputed as a consistency check
 HP = dict(np.load(f"{ROOT}/results/hallym_W_preds.npz"))
 O = {g: HP[tag] for g, tag in MODELS.items() if tag in HP}
 O["reweight"] = ens("W_rwH", orig)
 chk = np.abs(ens("W_base", orig) - O["backbone"]).max()
 print("cache consistency (W_base recomputed vs cached, max abs diff)", chk, flush=True)
 
-# ---------- cohort descriptives / overlap (counts only)
 c81 = pd.read_parquet(f"{ROOT}/data/hallym_age81_cohort72.parquet")
 c18 = pd.read_parquet(f"{ROOT}/data/hallym_cohort72.parquet")
 overlap = {"over80_patients": int(c81["subject_id"].nunique()), "age18_80_patients": int(c18["subject_id"].nunique()),
@@ -78,7 +70,6 @@ desc = {"stays": int(len(c81)), "age_median": float(c81["age"].median()),
         "per_site_stays": {k[-3:]: int(v) for k, v in c81["hospital"].value_counts().items()}}
 print(overlap, desc, flush=True)
 
-# ---------- metrics on over-80
 out = {"config": {"B": B, "device": dev, "seeds": list(SEEDS), "models": MODELS, "ensemble": "mean over seeds"},
        "funnel_overlap": overlap, "cohort": desc, "over80": {}, "pooled": {}, "timemi": {}}
 rs = np.random.RandomState(0)
@@ -101,7 +92,6 @@ def evaluate(d, Pm, idx, eps, tag):
                 continue
             for g in MODELS:
                 bs[g].append((A(yb, Pm[g][ii, j]), AP(yb, Pm[g][ii, j])))
-        # bootstrap arrays are aligned because every resample is valid unless it has no event / no non-event
         n_ok = len(bs["backbone"])
         for g in MODELS:
             p = Pm[g][:, j]
@@ -126,7 +116,6 @@ def evaluate(d, Pm, idx, eps, tag):
 out["over80"] = evaluate(ext, P, idx, EPS, "over80")
 json.dump(out, open(f"{ROOT}/results/rev/hallym_age81_W.json", "w"), indent=1)
 
-# ---------- death-time uncertainty (logic of hallym_time_mi.py, adapted)
 RAW = f"{ROOT}/data/hallym_raw"
 coh = c81.set_index("stay_id").copy()
 dd_ = {}
@@ -156,7 +145,7 @@ lo_s = lo_h.reindex(sid).values
 hi_s = hi_h.reindex(sid).values
 has = ~np.isnan(lo_s)
 assert np.all(L[has] <= lo_s[has] + 1e-6), "a landmark lies after the earliest possible death time"
-default_td = coh["t_death_h"].reindex(sid).values            # deaths without an interval keep their default time
+default_td = coh["t_death_h"].reindex(sid).values
 HZ = {"y24": 24, "y48": 48}
 rs2 = np.random.RandomState(0)
 idx2 = list(boot_idx(subj, B, np.random.RandomState(1)))
@@ -195,7 +184,6 @@ for ep, w in HZ.items():
           + " | ".join(f"{k} {cnt(t[k]['auroc'])}" for k in CONTRASTS), round(time.time() - t_start), "s", flush=True)
 out["timemi"] = tm
 
-# ---------- pooled 18-100 view
 Pp = {g: np.concatenate([O[g], P[g]]) for g in MODELS}
 pooled = {k: np.concatenate([orig[k], ext[k]]) for k in ["stay_id", "subject_id", "landmark"] + EPS}
 pooled["stay_id"] = pooled["stay_id"].astype(str)
@@ -208,7 +196,6 @@ out["pooled_note"] = {"samples_18_80": int(len(orig["stay_id"])), "samples_over8
 out["runtime_s"] = round(time.time() - t_start)
 json.dump(out, open(f"{ROOT}/results/rev/hallym_age81_W.json", "w"), indent=1)
 
-# ---------- markdown
 def log_table(path):
     ls = [l.rstrip() for l in open(path) if l.strip()]
     i = [k for k, l in enumerate(ls) if l.lstrip().startswith("site")][0]

@@ -1,12 +1,8 @@
-"""Proposed model vs rate-matched thinning on alert efficiency, calibration and net benefit (24-h death, five-seed
-ensembles), with the definitions of clinical_utility.py: deployable threshold = 10% alert rate on the held-out
-development fold; target-tuned operating points as reference. Cluster bootstrap of proposed minus thinning.
-Writes results/thin_utility_W.json."""
 import os
 import json
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 

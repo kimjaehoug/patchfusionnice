@@ -1,8 +1,3 @@
-"""Run train.py jobs from a queue file with fixed GPU parallelism; progress in logs/queue.log.
-
-python run_queue.py jobs_phase1.txt --parallel 3 --gpu 0
-Each line of the jobs file: <tag> <train.py args...>. Jobs whose tag already appears in results/runs.jsonl are skipped.
-"""
 import argparse
 import json
 import os

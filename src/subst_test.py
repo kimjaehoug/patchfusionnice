@@ -1,9 +1,3 @@
-"""Test-time patch substitution: patches whose observation pattern (per-variable measured / available share inside the
-reset-confined patch) is atypical for the development data (Mahalanobis distance above the MIMIC q-quantile) get their
-factual token replaced by the imagined full-observation token mu_k. No retraining, no target labels.
-
-Usage: python subst_test.py [--q 0.95] tag1,tag2,...
-"""
 import os
 import sys
 import argparse
@@ -21,7 +15,6 @@ N = 22
 
 
 def patch_obs(X, starts, P):
-    """X [n,T,88] -> [n,K,44] measured share and available share per variable inside each patch"""
     return np.stack([np.concatenate([X[:, s:s + P, 2 * N:3 * N].mean(1), X[:, s:s + P, 3 * N:4 * N].mean(1)], -1)
                      for s in starts], 1)
 
@@ -56,7 +49,7 @@ def main():
     sets = {}
     e = T.load("eicu")
     site = pd.read_parquet(f"{T.ROOT}/data/eicu_cohort.parquet").sort_values("stay_id")["hospitalid"].values
-    crit = [6 + 1, 13, 14, 16, 20, 21]                     # lactate ph be ne uo gcs (as in compare_regime)
+    crit = [6 + 1, 13, 14, 16, 20, 21]
     hr = pd.Series(e["m"][:, :, crit].mean((1, 2))).groupby(site).transform("mean").values
     big = pd.Series(1, index=site).groupby(level=0).transform("size").values >= 200
     tert = np.full(len(hr), None, object)

@@ -1,9 +1,3 @@
-"""Does the reset make observation effects attributable to their time block? Erase laboratory observations
-(value, delta, mask, availability) in one 3-h block of the 48-h window and measure where the recurrent-path tokens
-(before attention) change, for a reset and a no-reset model trained with the same pipeline.
-
-Usage: python locality_test.py reset_tag noreset_tag
-"""
 import os
 import sys
 import numpy as np
@@ -31,7 +25,7 @@ def main():
     d = T.load("mimic_dyn")
     stats = T.fit_stats(d["x"])
     e = T.load("eicu_dyn")
-    i = np.where(e["landmark"] >= 48)[0]                                  # full 48-h window available
+    i = np.where(e["landmark"] >= 48)[0]
     i = i[np.random.RandomState(0).permutation(len(i))[:4000]]
     ds = {k: (v[i] if hasattr(v, "__len__") and len(v) == len(e["y24"]) else v) for k, v in e.items()}
     for tag in sys.argv[1:]:
@@ -41,13 +35,13 @@ def main():
         st, en, seg = m.enc.dyn.starts, m.enc.dyn.ends, m.enc.dyn.seg
         z0 = tokens(m, X)
         rows = []
-        for j in [3, 7, 11]:                                              # perturbed 3-h block (hours 9-11, 21-23, 33-35)
+        for j in [3, 7, 11]:
             a, b = st[j], en[j]
             Xp = X.clone()
             for blk in range(4):
                 Xp[:, a:b + 1, [blk * N + c for c in LAB]] = 0.0
             z1 = tokens(m, Xp)
-            dz = np.linalg.norm(z1 - z0, axis=-1).mean(0)                 # per token
+            dz = np.linalg.norm(z1 - z0, axis=-1).mean(0)
             seg_lo, seg_hi = (a // seg) * seg, (a // seg) * seg + seg - 1 if seg < 48 else 47
             inside = np.array([(st[k] >= seg_lo) and (en[k] <= seg_hi) for k in range(len(st))]) if seg < 48 else \
                 np.array([k == j for k in range(len(st))])

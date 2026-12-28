@@ -1,6 +1,5 @@
-"""Check bootstrap_par.boot_diff against the serial computation: identical values, and speed-up."""
 import time, numpy as np, train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from bootstrap_par import boot_diff
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 e = T.load("eicu_dyn"); y = e["y24"]

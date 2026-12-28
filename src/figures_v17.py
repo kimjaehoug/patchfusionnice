@@ -1,7 +1,3 @@
-"""Figures 2-5 (v17), in the style of Figure 1: Fig. 2 evaluation design (schematic), Fig. 3 main comparisons, Fig. 4
-calibration by risk decile, Fig. 5 decision curves. Proposed in blue, the procedure's own components in orange where
-they are schematic, comparators in gray. Values in Fig. 3 are read from results/*.json (see the comments).
-Writes paper/ESWA_draft/figures/v17/Fig{2..5}_*.{png,pdf}."""
 import os, json
 import numpy as np
 import matplotlib
@@ -30,7 +26,6 @@ def style(ax):
     ax.grid(axis="x", color=GRID, lw=0.6); ax.set_axisbelow(True)
 
 
-# ============================================================ Fig. 2: evaluation design (schematic, serif)
 plt.rcParams.update({"font.family": "STIXGeneral", "mathtext.fontset": "stix", "font.size": 8})
 fig = plt.figure(figsize=(7.2, 4.4)); ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 100); ax.set_ylim(0, 62); ax.axis("off")
 def box(x, y, w, h, fc, ec, lw=0.9): ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.0", fc=fc, ec=ec, lw=lw))
@@ -60,16 +55,14 @@ box(34, 1.5, 32, 12.5, OR_F, OR, 1.2); t(50, 11.2, "Profile-guided re-observatio
 box(69, 1.5, 30, 12.5, "white", FAINT); t(84, 11.2, "Measures", 7.6, weight="bold"); t(84, 6.3, "AUROC, AUPRC; O/E, calibration intercept,\nslope, Brier score; alerts at a threshold fixed\non development data; cluster bootstrap", 6.6, MUTED)
 save(fig, "Fig2_evaluation")
 
-# ============================================================ data figures (sans)
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7.5})
-# ---------------- Fig. 3: main comparisons
 F = R("formal_summary_W.json"); N = R("naive_remask_W.json"); LG = R("lgbm_reobs_W.json"); SS = R("semisynth_W.json"); TF = R("rev3_W.json")
 PG = json.load(open("/tmp/claude-1001/-home-jbnu/165ef764-4028-4fb0-a653-eb1b5306aa65/scratchpad/ci/prop_vs_gen.json")) if os.path.exists("/tmp/claude-1001/-home-jbnu/165ef764-4028-4fb0-a653-eb1b5306aa65/scratchpad/ci/prop_vs_gen.json") else None
 HP = np.load(f"{T.ROOT}/results/hallym_W_preds.npz")
 from sklearn.metrics import roc_auc_score as A
 h = T.load("hallym_dyn")
-rate_H = A(h["y24"], HP["W_thinH"][:, 0])                       # five-seed rate-level, Hallym
-rate_E = TF["thin_E"]["y24"]["thinning"][0]                    # five-seed rate-level, low-testing eICU-CRD
+rate_H = A(h["y24"], HP["W_thinH"][:, 0])
+rate_E = TF["thin_E"]["y24"]["thinning"][0]
 METH = [("Three-scale profile (proposed)", F["prop_E"]["eicu_low_y24"][0], F["prop_H"]["hallym_y24"][0], BL, "o", True),
         ("Rate-level imagination", rate_E, rate_H, BL, "o", True),
         ("Entry-wise masking, same rates*", N["eICU-low"]["y24"]["naive_remask"][0], N["Hallym"]["y24"]["naive_remask"][0], GRAY, "o", False),
@@ -89,7 +82,6 @@ for k, (col, title) in enumerate(((1, "Low-testing eICU-CRD hospitals"), (2, "Ko
     lo = 0.84 if k == 0 else 0.84; ax.set_xlim(lo, 0.935); ax.set_ylim(-0.6, len(METH) - 0.4)
     ax.set_xlabel("24-h AUROC", color=INK, fontsize=7.2); ax.set_title(f"({'a'}) {title}" if k == 0 else title, fontsize=8.2, loc="left", color=INK)
 fig.text(0.27, 0.515, "* three seeds (Supplementary S19); others five-seed ensembles. Blue: the procedure of this work.", fontsize=6.3, color=MUTED)
-# (b) forest: where the gain comes from
 ax = fig.add_subplot(gs[1, 0]); style(ax)
 pg_E = PG["E"]["y24"]["proposed-generic_auroc"] if PG else [0.0163, 0.012, 0.0206]
 pg_H = PG["H"]["y24"]["proposed-generic_auroc"] if PG else [0.0233, 0.0063, 0.0441]
@@ -113,7 +105,6 @@ ax.set_title("(b) Where the gain comes from", fontsize=8.2, loc="left", color=IN
 from matplotlib.lines import Line2D
 ax.legend(handles=[Line2D([], [], marker="o", color=INK, lw=1.4, ms=5, label="eICU-CRD"), Line2D([], [], marker="s", color=BL, lw=1.4, ms=5, label="Korean"),
                    Line2D([], [], marker="D", color=GRAY, lw=1.4, ms=4.5, label="same-rate targets (S20)")], fontsize=6.2, frameon=False, loc="lower right", bbox_to_anchor=(1.02, -0.02), handlelength=1.4)
-# (c) dumbbell: source-only -> re-observed, two models
 ax = fig.add_subplot(gs[1, 1]); style(ax)
 DB = [("PatchFusion encoder", "pf", BL), ("LightGBM", "lgbm", GRAY)]
 yy, ticks, labs = 4.4, [], []
@@ -132,7 +123,6 @@ ax.set_xlabel("24-h AUROC", color=INK, fontsize=7.2)
 ax.set_title("(c) Source-only (open) to re-observed (filled)", fontsize=8.2, loc="left", color=INK)
 save(fig, "Fig3_main_comparisons")
 
-# ---------------- Figs. 4-5: calibration and decision curves
 S = (2, 3, 4, 5, 6)
 e = T.load("eicu_dyn"); low = low_tertile(e)
 TAGS = {"E": {"backbone": "W_base", "generic": "W_gen", "selection_only": "W_selE", "thinning": "W_thinE", "proposed": "W_propE"},

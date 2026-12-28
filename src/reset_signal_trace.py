@@ -1,14 +1,8 @@
-"""Which signal does the reset model read in addition to the no-reset model, and does it lose its meaning at Hallym?
-Per sample, delta = logit(reset) - logit(no reset) of the 24-h risk (three-seed ensembles, W_base vs W_noreset).
-Summary features of the last 6 h (one reset patch) and of the 48-h window are computed per vital sign. On MIMIC-IV
-(development; 30,000 random samples) and Hallym: (i) Spearman correlation of each feature with delta (what the reset
-adds), (ii) association of each feature with 24-h death (AUROC of the feature), compared between sites. A signal that
-drives delta and is predictive in MIMIC-IV but not at Hallym is a candidate cause. Writes results/reset_signal_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from sklearn.metrics import roc_auc_score as A
 
 VARS = ["rr", "temp", "hr", "spo2", "sbp", "dbp"]

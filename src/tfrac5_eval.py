@@ -1,9 +1,5 @@
-"""Equal-exposure comparison with five seeds: proposed model trained with target profiles only (tfrac = 1, W_propT*)
-vs rate-level imagination (W_thin*) and the main design (W_propE/H), seeds 2-6 for all (tfrac_eval.py: seeds 2-4).
-Discrimination at every horizon and 24-h calibration (O/E, intercept, slope, Brier) with cluster bootstrap CIs
-(hospitals / patients, 1,000 resamples). Writes results/tfrac5_W.json."""
 import json, numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
@@ -11,7 +7,7 @@ S = (2, 3, 4, 5, 6)
 PAIRS = (("target_only", "thinning"), ("target_only", "main"), ("main", "thinning"))
 
 
-def calib(y, p):                                       # as clinical_utility.calib
+def calib(y, p):
     lp = np.log(np.clip(p, 1e-6, 1 - 1e-6) / np.clip(1 - p, 1e-6, 1))
     b = np.zeros(2); X = np.c_[np.ones_like(lp), lp]
     for _ in range(50):

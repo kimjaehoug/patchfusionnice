@@ -1,9 +1,3 @@
-"""Why does patching hurt on eICU? Diagnostics on frozen full-cohort models (no retraining).
-
-D1 recency: occlude the last 3 h (hours 9-11 replaced by hour-8 values, raw masks 0) -> drop in eICU AUPRC.
-D2 pooling: re-pool the encoder's final tokens (all / real only / last real token / imagined only) with the frozen head.
-Usage: python diag_patch.py [--data eicu] [--ep y24] group=tags ...
-"""
 import os
 import sys
 import argparse
@@ -14,7 +8,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
 import models as M
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 
 EPS = ["y24", "y48", "y168", "yhosp"]
 
@@ -37,7 +31,6 @@ def load_model(tag, dev):
 
 @torch.no_grad()
 def pooled(model, X, bs=2048):
-    """returns dict pooling -> CIF [N,4]"""
     K = model.enc.K
     res = {}
     for i in range(0, len(X), bs):

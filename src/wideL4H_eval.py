@@ -1,6 +1,5 @@
-"""Hallym: W + 4 attention layers + Hallym imagination vs W (2 layers) + imagination vs 2.53M + imagination (3 seeds)."""
 import numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 S = (2, 3, 4); d = T.load("mimic_dyn"); st = T.fit_stats(d["x"]); h = T.load("hallym_dyn")
 G = {"WL4_propH": "W+4L +imag", "W_propH": "W +imag", "F_propH": "2.53M +imag", "W_noresetPropH": "no-reset W +imag"}

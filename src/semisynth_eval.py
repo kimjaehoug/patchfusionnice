@@ -1,10 +1,9 @@
-"""Evaluation for paper/notes/structure_semisynth_prereg.md. Writes results/semisynth_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
 import obsprofile as PR
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 d = T.load("mimic_dyn"); st = T.fit_stats(d["x"]); S = (2, 3, 4)

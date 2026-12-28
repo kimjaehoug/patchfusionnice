@@ -1,4 +1,3 @@
-"""A2 report: fill change of the completed feed (share of 48-h windows with >= 1 observed value, before vs after) -> results/rev/extract_completion_fill_W.json"""
 import json, os, sys
 import numpy as np
 import pandas as pd
@@ -11,7 +10,7 @@ for k in ("stay_id", "landmark", "y24", "y48", "y168", "yhosp", "t_event", "subj
     assert np.array_equal(A[k], C[k]), k
 site = A["site"].astype(str)
 dead = A["yhosp"] == 1
-fa, fc = (A["m"].sum(1) > 0), (C["m"].sum(1) > 0)                 # (N, 22) window has >= 1 observed value
+fa, fc = (A["m"].sum(1) > 0), (C["m"].sum(1) > 0)
 obsA, obsC = A["m"].sum(1), C["m"].sum(1)
 out = {"n_samples": int(len(site)), "n_stays": int(len(np.unique(A["stay_id"]))), "per_site": {}, "absent": {}, "changed_vars": {}}
 LAB = ["bun", "lactate", "wbc", "hb", "na", "k", "cl", "ph", "be", "ag", "fio2"]

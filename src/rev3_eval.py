@@ -1,14 +1,8 @@
-"""Reviewer round 3 analyses (hidden size 256).
-(a) Confirmation on hospitals never used in design: eICU-CRD middle testing tertile; proposed model targeted at these
-    hospitals (W_propM) vs backbone, generic training and the model targeted at low-testing hospitals (W_propE).
-(b) Closest simple alternative: rate-matched thinning (W_thinE / W_thinH) vs proposed vs backbone.
-(c) Full-scale patch-scale interaction: (proposed - selection-only | reset) - (same | no reset), seeds 2-4.
-Cluster bootstrap (hospitals / patients), 1,000 resamples. Writes results/rev3_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
@@ -62,21 +56,18 @@ def compare(tgt, models, seeds, pairs):
 
 out = {}
 c = lambda v: f"{v[0]:+.3f} [{v[1]:+.3f},{v[2]:+.3f}]"
-# (a) confirmation
 out["confirm_mid"] = compare("M", {"backbone": "W_base", "generic": "W_gen", "proposed_low": "W_propE", "proposed_mid": "W_propM"}, S5,
                              [("proposed_mid", "backbone"), ("proposed_mid", "generic"), ("proposed_low", "backbone")])
 for ep in EPS:
     r = out["confirm_mid"][ep]
     print(f"[confirm mid {ep}] " + "  ".join(f"{g} {v[0]:.3f}/{v[1]:.3f}" for g, v in r.items() if isinstance(v, list) and len(v) == 3)
           + f" | mid-base AUROC {c(r['proposed_mid-backbone_auroc'])} AUPRC {c(r['proposed_mid-backbone_auprc'])} | mid-generic AUROC {c(r['proposed_mid-generic_auroc'])}", flush=True)
-# (b) rate-matched thinning
 for tgt, prop, thin in (("E", "W_propE", "W_thinE"), ("H", "W_propH", "W_thinH")):
     out[f"thin_{tgt}"] = compare(tgt, {"backbone": "W_base", "thinning": thin, "proposed": prop}, S5, [("proposed", "thinning"), ("thinning", "backbone")])
     for ep in EPS:
         r = out[f"thin_{tgt}"][ep]
         print(f"[thin {tgt} {ep}] base {r['backbone'][0]:.3f}/{r['backbone'][1]:.3f} thin {r['thinning'][0]:.3f}/{r['thinning'][1]:.3f} prop {r['proposed'][0]:.3f}/{r['proposed'][1]:.3f} | "
               f"prop-thin AUROC {c(r['proposed-thinning_auroc'])} AUPRC {c(r['proposed-thinning_auprc'])} | thin-base AUROC {c(r['thinning-backbone_auroc'])}", flush=True)
-# (c) full-scale patch-scale interaction
 for tgt, pr, se, npr, nse in (("E", "W_propE", "W_selE", "W_noresetPropE", "W_noresetSelE"), ("H", "W_propH", "W_selH", "W_noresetPropH", "W_noresetSelH")):
     ds, m, cl = setup(tgt)
     P = {k: pred(t, tgt, S3) for k, t in (("Rf", pr), ("Rs", se), ("Nf", npr), ("Ns", nse))}

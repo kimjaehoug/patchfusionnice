@@ -1,6 +1,3 @@
-"""Figure 1 (calibration, 24-h death, risk deciles) and Figure 2 (decision curves) for low-testing eICU-CRD hospitals
-and the Hallym hospitals; hidden-256 models, five-seed ensembles. Palette validated (all pairs) with the dataviz
-validator (five slots, all pairs; the aqua-magenta pair is in the 6-8 CVD band, so line style is the required secondary encoding)."""
 import os
 import numpy as np, matplotlib
 matplotlib.use("Agg")
@@ -34,7 +31,6 @@ def style(ax):
 
 
 plt.rcParams.update({"font.family": "DejaVu Serif", "font.size": 9})
-# Figure 1: calibration by risk decile
 fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.7))
 for ax, tgt in zip(axes, ("E", "H")):
     y, P = DATA[tgt]
@@ -53,7 +49,6 @@ for ax, tgt in zip(axes, ("E", "H")):
 h_, l_ = axes[0].get_legend_handles_labels()
 fig.legend(h_, l_, loc="lower center", ncol=3, frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0.0))
 fig.tight_layout(rect=(0, 0.13, 1, 1)); fig.savefig(f"{OUT}/Figure1_calibration{os.environ.get('PF_FIG_SUFFIX', '')}.png", dpi=300); plt.close(fig)
-# Figure 2: decision curves
 pts = np.linspace(0.01, 0.25, 49)
 fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.7))
 for ax, tgt in zip(axes, ("E", "H")):

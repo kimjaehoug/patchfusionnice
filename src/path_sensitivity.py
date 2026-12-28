@@ -1,14 +1,3 @@
-"""Path-specific sensitivity to observation-process perturbations on a fixed eICU subsample (frozen models).
-
-Paths (each perturbs only the observation process, never the underlying physiology):
-  temporal  - early observations (hours 0-8) of sparse variables removed and re-imputed: stale/absent evidence that a
-              recurrent state could carry forward to the landmark;
-  selective - testing threshold raised for labs: tests kept only in the most acute 50% of tested patients;
-  capture   - documentation gaps: GCS / urine output / norepinephrine observations removed at random for 50% of patients.
-Reports mean |Δlogit| (yhosp, y24) against the unperturbed input and AUROC under each perturbation.
-
-Usage: python path_sensitivity.py tag1 tag2 ...
-"""
 import os
 import sys
 import json

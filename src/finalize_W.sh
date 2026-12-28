@@ -1,5 +1,4 @@
 #!/bin/bash
-# Run after the hidden-256 rerun: build every *_W summary and regenerate the v7 manuscript.
 set -x
 cd ~/patchfusionnice/src
 until grep -q "queue finished" ../logs/run_Wsplit0.stdout 2>/dev/null && grep -q "queue finished" ../logs/run_Wsplit1.stdout 2>/dev/null; do sleep 120; done

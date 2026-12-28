@@ -1,9 +1,3 @@
-"""Patient-level GroupKFold OOF evaluation on MIMIC-IV + frozen full-cohort model applied to eICU-CRD.
-
-python train.py --model pf --endpoint y24 --seed 2
-python train.py --model hpf --seed 2              (multi-horizon models ignore --endpoint)
-Outputs results/preds/{tag}.npz with OOF (MIMIC) and external (eICU) probabilities for all endpoints it predicts.
-"""
 import argparse
 import gc
 import json
@@ -20,13 +14,13 @@ import regime as RG
 
 ROOT = os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ENDPOINTS = ["y24", "y48", "y168", "yhosp"]
-CUTS = (24.0, 48.0, 168.0)   # interval edges after the hour-12 landmark
+CUTS = (24.0, 48.0, 168.0)
 
 
 LOG = None
-ANCHOR_Z = None    # (lo, hi) clinical critical values on the current standardised scale (obsb encoder)
-IND_B = None       # per-variable evidence bounds for the bounded indicator pathway
-AVAIL = False   # append value-availability flags (observed or carried, vs never available) as 22 extra channels
+ANCHOR_Z = None
+IND_B = None
+AVAIL = False
 
 
 def log(msg):
@@ -37,7 +31,7 @@ def log(msg):
             fh.write(line + "\n")
 
 
-DANN_X = None                                            # unlabeled target inputs for domain-adversarial training
+DANN_X = None
 
 
 class _GradRev(torch.autograd.Function):
@@ -52,7 +46,6 @@ class _GradRev(torch.autograd.Function):
 
 
 def dann_inputs(cfg, stats):
-    """unlabeled target windows as model inputs for the domain-adversarial comparator (no outcome used)."""
     if not cfg.get("dann"):
         return None
     import obsprofile as PR
@@ -86,7 +79,6 @@ def fit_stats(x):
 
 
 def tensors(d, idx, stats, dev, xm=None, desc=None):
-    """xm: optional (x, m) replacing d's values/masks for idx (simulated regimes); desc: per-sample site descriptor."""
     x, m = xm if xm is not None else (d["x"][idx], d["m"][idx])
     v, dv = make_input(x, stats)
     parts = [v, dv, m]
@@ -97,14 +89,12 @@ def tensors(d, idx, stats, dev, xm=None, desc=None):
     X = np.concatenate(parts, -1).astype(np.float32)
     Y = np.stack([d[e][idx] for e in ENDPOINTS], 1).astype(np.float32)
     t = d["t_event"][idx]
-    interval = np.digitize(t, CUTS, right=True)          # 0..3
-    _t = lambda a: torch.from_numpy(np.ascontiguousarray(a)).to(dev)   # torch.tensor(ndarray) leaks host memory on Windows
+    interval = np.digitize(t, CUTS, right=True)
+    _t = lambda a: torch.from_numpy(np.ascontiguousarray(a)).to(dev)
     return (_t(X), _t(Y), _t(interval.astype(np.int64)), _t(d["event"][idx].astype(np.int64)))
 
 
 def two_views(d, idx, stats, xs, ms, buf):
-    """factual + imagined views stacked on the host (same values as torch.cat of the two). The buffer is allocated
-    once and reused: the factual half is identical every epoch, only the imagined half is rewritten in place."""
     cpu = torch.device("cpu")
     if "out" not in buf:
         f = tensors(d, idx, stats, cpu)
@@ -145,7 +135,7 @@ def build(name, cfg):
         return M.MultiTaskPF(**kw)
     if name in ("hpf", "hpf_w"):
         return M.HorizonPF(queries=True, **kw)
-    if name == "hcr":                                     # reference encoder + competing-risk head
+    if name == "hcr":
         return M.HorizonBase(cfg["base"], **kw)
     if name == "hpf_noq":
         return M.HorizonPF(queries=False, concat=cfg.get("concat", False), **kw)
@@ -197,24 +187,24 @@ def val_report(name, P, Y, ep_i):
 def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_epochs=None, prefix="", tr_fn=None):
     torch.manual_seed(seed)
     np.random.seed(seed)
-    DEVM = torch.device("cuda" if torch.cuda.is_available() else "cpu")   # training tensors may live on the CPU
+    DEVM = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = build(name, cfg).to(DEVM)
     enc = getattr(model, "enc", None)
-    if enc is not None and getattr(enc, "ple_bins", 0):     # bin edges from this training split only
+    if enc is not None and getattr(enc, "ple_bins", 0):
         enc.set_edges(tr[0][..., :22], tr[0][..., 44:66])
     if enc is not None and getattr(enc, "obsb", False):
         enc.set_anchors(*ANCHOR_Z)
         if hasattr(model, "ind_b"):
             model.ind_b.copy_(torch.as_tensor(IND_B))
-    if enc is not None and getattr(enc, "ta_cuts", 0):                # learned-abstraction cut init, training split only
+    if enc is not None and getattr(enc, "ta_cuts", 0):
         enc.set_cuts(tr[0][..., :22], tr[0][..., 44:66])
     lr, wd = cfg.get("lr", 1e-3), cfg.get("wd", 1e-3)
     ta = [p for n, p in model.named_parameters() if ".ta_" in n]
-    if ta and cfg.get("ta_lr_mult"):                          # abstraction cut points: no decay, faster lr
+    if ta and cfg.get("ta_lr_mult"):
         rest = [p for n, p in model.named_parameters() if ".ta_" not in n]
         opt = torch.optim.Adam([{"params": rest, "lr": lr, "weight_decay": wd},
                                 {"params": ta, "lr": lr * cfg["ta_lr_mult"], "weight_decay": 0.0}])
-    elif cfg.get("enc", {}).get("dyn_mode") == "boost":      # dynamic-patch detector: 10x learning rate
+    elif cfg.get("enc", {}).get("dyn_mode") == "boost":
         det = [p for n, p in model.named_parameters() if ".dyn.det." in n]
         rest = [p for n, p in model.named_parameters() if ".dyn.det." not in n]
         opt = torch.optim.Adam([{"params": rest, "lr": lr, "weight_decay": wd},
@@ -222,7 +212,7 @@ def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_
     else:
         opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=wd)
     dom = None
-    if cfg.get("dann") and DANN_X is not None:          # domain classifier on pooled tokens (gradient reversal)
+    if cfg.get("dann") and DANN_X is not None:
         dom = torch.nn.Sequential(torch.nn.Linear(model.enc.d, 64), torch.nn.ReLU(), torch.nn.Linear(64, 1)).to(DEVM)
         opt.add_param_group({"params": dom.parameters(), "lr": lr, "weight_decay": wd})
         feats = []
@@ -238,28 +228,28 @@ def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_
         f"bs={bs} lr={cfg.get('lr', 1e-3)} wd={cfg.get('wd', 1e-3)} max_epochs={epochs} patience={patience}")
     for ep in range(1, epochs + 1):
         te = time.time()
-        if tr_fn is not None:                             # fresh simulated observation regimes every epoch
-            tr = None; gc.collect()                       # free last epoch's views before building new ones
+        if tr_fn is not None:
+            tr = None; gc.collect()
             tr = tr_fn()
         model.train()
         perm = torch.randperm(n, generator=g).to(tr[0].device)
         tot, nb = 0.0, 0
         for i in range(0, n, bs):
             b = perm[i:i + bs]
-            if cfg.get("enc", {}).get("twoview"):               # factual + counterfactual view of the same patients
+            if cfg.get("enc", {}).get("twoview"):
                 b = torch.cat([b, b])
-            tb = [t[b].to(DEVM, non_blocking=True) for t in tr]  # batch to the GPU
+            tb = [t[b].to(DEVM, non_blocking=True) for t in tr]
             out = model(tb[0])
-            if cfg.get("prism"):                          # worst-of-K sampling-pattern variations (PRISM-style)
+            if cfg.get("prism"):
                 losses = [M.cr_nll(out, tb[2], tb[3], reduce=True)]
                 for _ in range(int(cfg["prism"]) - 1):
                     losses.append(M.cr_nll(model(M.prism_view(tb[0])), tb[2], tb[3]))
                 loss = torch.stack(losses).max()
-            elif len(tr) == 5:                            # importance weights (reweighting baseline)
+            elif len(tr) == 5:
                 loss = M.cr_nll(out, tb[2], tb[3], sw=tb[4])
             else:
                 loss = loss_fn(name, out, tb[1], tb[2], tb[3], ep_i, cfg)
-            if dom is not None:                           # domain-adversarial term (development 0, target 1)
+            if dom is not None:
                 zs = feats[-1].mean(1)
                 ti = torch.randint(0, len(DANN_X), (len(b),), generator=gd)
                 zt = model.enc(DANN_X[ti].to(DEVM, non_blocking=True)).mean(1)
@@ -275,7 +265,7 @@ def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_
                 loss = loss + w * il
             dyn = getattr(getattr(model, "enc", None), "dyn", None)
             if dyn is not None and dyn.inv_loss is not None and cfg["enc"].get("inv_w", 0):
-                loss = loss + cfg["enc"]["inv_w"] * dyn.inv_loss    # observation-invariant handoff
+                loss = loss + cfg["enc"]["inv_w"] * dyn.inv_loss
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
@@ -307,13 +297,7 @@ def train_one(name, cfg, tr, va, ep_i, seed, max_epochs=100, patience=10, fixed_
     return model, best_ep, best
 
 
-
-
 def reweight_tensors(d, idx, RW, stats, dev):
-    """Subbaswamy-style reweighting towards a target observation process: each development window gets
-    w = prod_labs [p_t/p_d]^tested [(1-p_t)/(1-p_d)]^(1-tested) * prod_docs [rho_t/rho_d]^doc [(1-rho_t)/(1-rho_d)]^(1-doc),
-    with window-level selection probabilities from the label-free profiles (pooled over target hospitals), clipped and
-    normalised to mean 1."""
     import obsprofile as PR
     acu = PR.BlockAcuity().fit(d["x"][idx], d["yhosp"][idx])
     devp = PR.estimate(d["x"][idx], d["m"][idx], acu)
@@ -333,7 +317,7 @@ def reweight_tensors(d, idx, RW, stats, dev):
         pt_ = 1 / (1 + np.exp(-(devp.beta_w[c] * aw + tgtp.alpha_w[c])))
         t = bm[..., c].any(1)
         logw += np.where(t, np.log(pt_ + 1e-6) - np.log(pd_ + 1e-6), np.log(1 - pt_ + 1e-6) - np.log(1 - pd_ + 1e-6))
-    for c in PR.DOC:                                       # absent streams cannot be reweighted (no support): skipped
+    for c in PR.DOC:
         if devp.rho[c] > 0 and tgtp.rho[c] >= 0.05:
             t = (m[:, :, c] > 0).any(1)
             rt, rd = np.clip(tgtp.rho[c], 1e-3, 1 - 1e-3), np.clip(devp.rho[c], 1e-3, 1 - 1e-3)
@@ -344,10 +328,8 @@ def reweight_tensors(d, idx, RW, stats, dev):
     return tensors(d, idx, stats, torch.device("cpu")) + (torch.tensor(w, dtype=torch.float32),)
 
 def profile_trfn(d, idx, PROF, rs_p, stats, dev):
-    """profile-matched observation imagination: development acuity and profile from d[idx]; target profiles from
-    unlabeled target data; returns a function producing factual + imagined training tensors (fresh each call)."""
     import obsprofile as PR
-    if PROF.get("simple"):                                   # comparator: rate-matched thinning per target hospital
+    if PROF.get("simple"):
         r_dev = PR.obs_rate(d["m"][idx])
         r_sites = [PR.obs_rate(sm) for sx, sm in PR.target_sites(PROF["target"])]
         log(f"simple thinning: {len(r_sites)} site rate profiles from {PROF['target']}")
@@ -360,9 +342,9 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
             xs, ms = np.empty_like(x), np.empty_like(m)
             for i in range(0, len(x), 2000):
                 r_t = r_sites[rs_p.randint(len(r_sites))].copy()
-                if PROF.get("keep_vitals"):                  # smoke: vital-sign rates left at development level
+                if PROF.get("keep_vitals"):
                     r_t[PR.VIT] = r_dev[PR.VIT]
-                fn_ = PR.imagine_naive if PROF.get("naive") else PR.imagine_rate     # naive: re-masking without re-imputation
+                fn_ = PR.imagine_naive if PROF.get("naive") else PR.imagine_rate
                 xs[i:i + 2000], ms[i:i + 2000] = fn_(x[i:i + 2000], m[i:i + 2000], r_dev, r_t, rs_p)
             inv = np.argsort(perm)
             return two_views(d, idx, stats, xs[inv], ms[inv], buf)
@@ -374,14 +356,14 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
     PR.PANEL = bool(PROF.get("panel"))
     PR.CAD_HOURLY = bool(PROF.get("cad_hourly"))
     PR.KEEP_ONE = not PROF.get("no_keep_one")
-    if PR.is_sites(PROF["target"]):                        # one profile per hospital (optional @early/@late period; '+' pools)
+    if PR.is_sites(PROF["target"]):
         tgtp = [PR.fit_window(PR.estimate(sx, sm, acu, beta=devp.beta), devp) for sx, sm in PR.target_sites(PROF["target"])]
         log(f"{len(tgtp)} site profiles from {PROF['target']}")
     else:
         tx, tm = PR.target_samples(PROF["target"])
         tgtp = PR.estimate(tx, tm, acu, beta=devp.beta)
         del tx, tm
-        if PROF.get("hour_only"):                         # isolate the hour scale: no documentation / site changes
+        if PROF.get("hour_only"):
             tgtp.rho, tgtp.absent = devp.rho.copy(), []
         PR.fit_window(tgtp, devp)
     log(f"profile dev: {devp.summary()}")
@@ -390,7 +372,7 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
     buf = {}
 
     def tr_fn():
-        perm = rs_p.permutation(len(idx))                 # chunks of random patients get fresh profiles
+        perm = rs_p.permutation(len(idx))
         if parts and scheme:
             xs, ms = PR.imagine_mixed(d["x"][idx][perm], d["m"][idx][perm], acu, devp, tgtp, scheme=scheme, rng=rs_p,
                                       parts=parts, tfrac=PROF.get("tfrac", 0.5))
@@ -404,7 +386,7 @@ def profile_trfn(d, idx, PROF, rs_p, stats, dev):
             xs, ms = xs[inv], ms[inv]
         else:
             xs, ms = PR.imagine(d["x"][idx], d["m"][idx], acu, devp, tgtp, mode=mode, rng=rs_p)
-        return two_views(d, idx, stats, xs, ms, buf)        # factual + imagined views, host memory
+        return two_views(d, idx, stats, xs, ms, buf)
     return tr_fn
 
 def main():
@@ -426,15 +408,15 @@ def main():
     AVAIL = bool(cfg.get("avail", False)) or bool(cfg.get("regime"))
     if AVAIL:
         cfg.setdefault("enc", {})["in_dim"] = 88
-    DATA = cfg.get("data", "")                           # "" = hour-12 landmark data, "_dyn" = dynamic landmarks, 48-h look-back
-    if DATA.startswith("_dyn"):                           # look-back length of the dynamic data
+    DATA = cfg.get("data", "")
+    if DATA.startswith("_dyn"):
         cfg.setdefault("enc", {}).setdefault("T", {"_dyn": 48, "_dyn7d": 168}[DATA])
     OBSB = bool(cfg.get("enc", {}).get("obsb"))
     if OBSB:
         AVAIL = True
         cfg["enc"]["in_dim"] = 88
     global ANCHOR_Z, IND_B
-    REG = cfg.get("regime")                              # None | "sim" | "sim+desc"
+    REG = cfg.get("regime")
     if REG == "sim+desc":
         cfg.setdefault("enc", {})["ctx_dim"] = RG.DESC_DIM
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -452,7 +434,7 @@ def main():
     d = load("mimic" + DATA)
     N = len(d["stay_id"])
     groups = d["subject_id"]
-    rng = np.random.RandomState(0)                       # identical folds for every model / seed
+    rng = np.random.RandomState(0)
     order = rng.permutation(N)
     folds = list(GroupKFold(5).split(order, groups=groups[order]))
     ncol = 4 if name in MULTI else 1
@@ -476,7 +458,7 @@ def main():
             f"test_events=" + ",".join(f"{e}:{int(d[e][te_idx].sum())}" for e in ENDPOINTS))
         tr_fn, dsc = None, (lambda idx: None)
         if REG:
-            acu = RG.Acuity().fit(d["x"][in_tr], d["yhosp"][in_tr])        # vitals-only, training split labels
+            acu = RG.Acuity().fit(d["x"][in_tr], d["yhosp"][in_tr])
             ref = RG.measured(d["m"][in_tr]).mean(0)
             acu_tr, rs = acu(d["x"][in_tr]), np.random.RandomState(1000 * a.seed + f)
             use_desc = REG == "sim+desc"
@@ -485,7 +467,7 @@ def main():
                 xs, ms, ds = RG.simulate(d["x"][in_tr], d["m"][in_tr], acu_tr, ref, rs)
                 return tensors(d, in_tr, stats, dev, xm=(xs, ms), desc=ds if use_desc else None)
 
-            def dsc(idx, acu=acu, ref=ref, use_desc=use_desc):              # native MIMIC regime, label-free
+            def dsc(idx, acu=acu, ref=ref, use_desc=use_desc):
                 return np.tile(RG.descriptor(RG.measured(d["m"][idx]), acu(d["x"][idx]), ref), (len(idx), 1)) if use_desc else None
         if cfg.get("profile"):
             tr_fn = profile_trfn(d, in_tr, cfg["profile"], np.random.RandomState(1000 * a.seed + f), stats, dev)
@@ -534,19 +516,19 @@ def main():
             def tr_fn():
                 xs, ms, ds = RG.simulate(d["x"], d["m"], acu_all, ref, rs)
                 return tensors(d, np.arange(N), stats, dev, xm=(xs, ms), desc=ds if use_desc else None)
-            if use_desc:                                   # per-hospital descriptor from unlabeled eICU data
+            if use_desc:
                 import pandas as pd
                 site = ext["site"] if "site" in ext else \
                     pd.read_parquet(f"{ROOT}/data/eicu_cohort.parquet").sort_values("stay_id")["hospitalid"].values
                 ext_desc = RG.site_descriptors(ext["m"], acu(ext["x"]), site, ref)
         all_idx = np.arange(N)
-        if a.sub_frac < 1.0:                               # quick check: random subset of patients
+        if a.sub_frac < 1.0:
             us = np.unique(groups)
             keep = np.random.RandomState(7).choice(us, int(a.sub_frac * len(us)), replace=False)
             all_idx = np.where(np.isin(groups, keep))[0]
             log(f"sub_frac {a.sub_frac}: training on {len(all_idx)} of {N}")
-        if cfg.get("profile"):                             # profile-matched observation imagination (label-free target)
-            tr_fn = None; gc.collect()                     # release the fold's host buffer first
+        if cfg.get("profile"):
+            tr_fn = None; gc.collect()
             tr_fn = profile_trfn(d, all_idx, cfg["profile"], np.random.RandomState(1000 * a.seed + 7), stats, dev)
         if cfg.get("reweight"):
             _rw = reweight_tensors(d, all_idx, cfg["reweight"], stats, dev)

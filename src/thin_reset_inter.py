@@ -1,10 +1,7 @@
-"""Does the reset encoder strengthen rate-only adaptation too? Interaction (adapted - backbone | reset) -
-(adapted - backbone | no reset) for rate-matched thinning and for the proposed profile, seeds 2-4, eICU-CRD low testing
-and Hallym; cluster bootstrap (hospitals / patients). Writes results/thin_reset_W.json."""
 import json
 import numpy as np
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 from bootstrap_par import boot_metric
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP

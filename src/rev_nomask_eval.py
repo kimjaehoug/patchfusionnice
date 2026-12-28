@@ -1,7 +1,3 @@
-"""Revision (R2 comment 10b): backbone and rate-level re-observation without mask and availability channels (paper/notes/rev_nomask_prereg.md).
-Frozen five-seed ensembles; Hallym (death-time draws mode c primary, mode a default labels; patient-cluster B = 2000) and low-testing
-eICU-CRD (hospital-cluster B = 1000); AUROC / AUPRC / O-E at y24, y48 (y168, yhosp stored). Conventions as src/rev_main_eval.py.
-Writes results/rev/nomask_W.json, paper/notes/rev_nomask.md (aggregate only)."""
 import os
 import sys
 import json
@@ -11,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
 import rev_main_eval as R
 import nomask_common as NC
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 
 ROOT, REV, SEEDS, EPS = R.ROOT, R.REV, R.SEEDS, R.EPS
@@ -43,10 +39,9 @@ def nm_seed_preds(h):
 
 
 def eicu_stored_check(e):
-    """patched frozen re-prediction of eICU-CRD reproduces the stored training-time ext predictions (seed 2, each NM tag)."""
     st_d = T.load("mimic_dyn"); st = T.fit_stats(st_d["x"]); del st_d
     out = {}
-    K = 20000                                              # first K landmarks only (full eICU-CRD on CPU is too slow)
+    K = 20000
     N = len(e["stay_id"])
     es = {k: (v[:K] if isinstance(v, np.ndarray) and v.ndim >= 1 and len(v) == N else v) for k, v in e.items()}
     NC.install()
@@ -57,7 +52,6 @@ def eicu_stored_check(e):
             out[tag] = float(np.abs(p - q).max())
     finally:
         NC.uninstall()
-    # unpatched prediction must differ (the removal is active)
     return out
 
 
@@ -84,7 +78,7 @@ def main():
     HS.update(nm_seed_preds(h))
     names = list(HM)
     n = len(h["y24"])
-    P_ens = np.stack([HS[HM[k]].mean(0) for k in names]).astype(np.float64)       # (M, n, 4)
+    P_ens = np.stack([HS[HM[k]].mean(0) for k in names]).astype(np.float64)
     ix = {k: i for i, k in enumerate(names)}
     lo_h, hi_h, dinfo = R.death_time_construction(h)
     L = h["landmark"].astype(float); sid = h["stay_id"].astype(str)
@@ -119,7 +113,7 @@ def main():
     log("Hallym resamples", B)
     RS = R.pmap(work, B)
     pt_a = R.ev(Y0, P_ens, None, None, full=False)[0]
-    arr = {m: np.stack([r[m] for r in RS]) for m in ("a", "c")}                    # (B, M, 4, 3)
+    arr = {m: np.stack([r[m] for r in RS]) for m in ("a", "c")}
     cp = np.stack([r["cp"] for r in RS])
     hres = {"death_time": dinfo, "default_label_mismatches": mism, "modes": {}}
     for m in ("a", "c"):
@@ -138,12 +132,10 @@ def main():
     hres["events_default"] = Y0.sum(1).tolist()
     del RS
 
-    # ---- eICU-CRD low-testing
     e = T.load("eicu_dyn")
     low = low_tertile(e)
     for k in ("x", "m"):
         e.pop(k)
-    # stored-vs-frozen check needs x, m of eICU: reload
     e_full = T.load("eicu_dyn")
     sanity["eicu_frozen_vs_stored_ext_max_abs_seed2"] = eicu_stored_check(e_full)
     del e_full

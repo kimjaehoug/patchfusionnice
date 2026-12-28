@@ -1,12 +1,3 @@
-"""Observation-regime simulation and label-free site descriptors.
-
-Two regimes of missing sparse variables are distinguished:
-  selective testing - a variable is measured preferentially in sicker patients (higher testing threshold);
-  capture gaps      - a variable is missing independently of acuity (charting / interface differences).
-A site is described per variable by (log measurement-rate ratio to the development cohort, selectivity), where
-selectivity = AUROC(vital-sign acuity -> ever measured) - 0.5. Acuity comes from the always-observed vital signs only,
-so the descriptor needs no outcome labels at the deployment site.
-"""
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
@@ -28,7 +19,6 @@ def _vit_feats(x):
 
 
 class Acuity:
-    """vital-sign-only risk score fitted on development training data (yhosp)."""
 
     def fit(self, x, y):
         f = _vit_feats(x)
@@ -45,7 +35,7 @@ class Acuity:
 
 
 def measured(m):
-    return m.sum(1) > 0                                   # [N, C] ever measured in the window
+    return m.sum(1) > 0
 
 
 def descriptor(meas, acu, ref_rate):
@@ -58,7 +48,6 @@ def descriptor(meas, acu, ref_rate):
 
 
 def site_descriptors(m, acu, site, ref_rate):
-    """per-sample descriptor of the sample's site, from unlabeled data only."""
     meas = measured(m)
     out = np.zeros((len(m), DESC_DIM), np.float32)
     for s in np.unique(site):
@@ -68,7 +57,6 @@ def site_descriptors(m, acu, site, ref_rate):
 
 
 def refill(raw):
-    """re-apply the persistence rules of build_tensor.py to raw (NaN = not observed) values."""
     m = (~np.isnan(raw)).astype(np.float32)
     x = raw.copy()
     N, T, _ = raw.shape
@@ -89,9 +77,6 @@ def refill(raw):
 
 
 def simulate(x, m, acu, ref_rate, rng, n_sites=8):
-    """split the cohort into n_sites pseudo-sites (the first keeps the native regime); in each, every sparse variable
-    gets a target keep rate q ~ logU(0.15, 1) and either capture-gap (random) or selective (acuity-ranked) removal of
-    all its observations for a patient. Returns refilled x, m and each sample's site descriptor."""
     N = len(x)
     order = rng.permutation(N)
     xs, ms = x.copy(), m.copy()
@@ -120,8 +105,6 @@ def simulate(x, m, acu, ref_rate, rng, n_sites=8):
     return xs, ms, desc
 
 
-# ---------------------------------------------------------------- observation-process-bounded inputs
-# fixed clinical critical values (raw units); None = no anchor on that side
 ANCHORS = {"rr": (8, 30), "temp": (35, 39), "hr": (50, 130), "spo2": (90, None), "sbp": (90, 180), "dbp": (40, 110),
            "bun": (None, 50), "lactate": (None, 4), "wbc": (2, 20), "hb": (7, None), "na": (125, 155), "k": (3, 6),
            "cl": (90, 120), "ph": (7.25, 7.55), "be": (-10, None), "ag": (None, 20), "ne": (None, 0.25),
@@ -129,18 +112,12 @@ ANCHORS = {"rr": (8, 30), "temp": (35, 39), "hr": (50, 130), "spo2": (90, None),
 
 
 def anchors_z(mu, sd):
-    """critical values on the standardised scale used by the network inputs."""
     lo = np.array([-1e4 if ANCHORS[v][0] is None else (ANCHORS[v][0] - mu[i]) / sd[i] for i, v in enumerate(VARS)], np.float32)
     hi = np.array([1e4 if ANCHORS[v][1] is None else (ANCHORS[v][1] - mu[i]) / sd[i] for i, v in enumerate(VARS)], np.float32)
     return lo, hi
 
 
 def evidence_bounds(x, m, y, q_keep=(1.0, 0.75, 0.5), min_sel=0.05):
-    """per-variable bound (logit units) on the evidence a measurement indicator may contribute.
-    For each variable, testing thresholds are raised by keeping tests only in the most acute q of tested patients;
-    the indicator's adjusted log-odds ratio (outcome ~ acuity + indicator) is re-estimated under each threshold and the
-    bound is the smallest magnitude if the sign is stable, else 0. Variables whose testing does not depend on acuity
-    (capture/documentation gaps, selectivity < min_sel) get bound 0."""
     acu = Acuity().fit(x, y)
     a = acu(x)
     meas = measured(m)

@@ -1,7 +1,5 @@
-"""Formal 3-seed comparison: reset vs no-reset at 2.53M (F_base / E_noreset) and at the wider size (W_base / W_noreset).
-24-h and 7-day AUROC/AUPRC in MIMIC-IV (held-out fold), eICU-CRD (hospital-cluster bootstrap) and Hallym (patient-cluster)."""
 import numpy as np, train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 S = (2, 3, 4)
 d = T.load("mimic_dyn"); st = T.fit_stats(d["x"]); h = T.load("hallym_dyn"); e = T.load("eicu_dyn")

@@ -1,34 +1,3 @@
-"""Revision analysis for the main full-data comparison (frozen five-seed models; no retraining, no recalibration).
-
-Targets: Hallym (patient-cluster bootstrap, B = 2000) and low-testing eICU-CRD (hospital-cluster bootstrap, B = 1000).
-Models: backbone W_base, generic W_gen, reweighting W_rw*, selection-only W_sel*, domain-adversarial WF_dan* (full-data DANN),
-rate-level re-observation W_thin* ("rate"), three-scale re-observation W_prop* ("three"); suffix H / E = profile from Hallym / eICU-CRD
-targets. Cross-target comparators: rate_E, three_E at Hallym; rate_H, three_H at eICU-CRD. Only aggregate statistics are written.
-
-Task 1  Hallym per-seed predictions (cached in results/rev/hallym_seed_preds.npz) and sanity check against hallym_W_preds.npz.
-Task 2  Hallym metrics (AUROC, AUPRC, O/E, calibration-in-the-large intercept, calibration slope, Brier; y24, y48, y168, yhosp) in four modes
-          a  default labels, five-seed ensemble fixed            (uncertainty: patient resampling)
-          b  default labels, seed-inclusive                      (+ each model draws 5 seed indices with replacement, averages those seeds)
-          c  death-time draws, ensemble fixed                    (+ one uniform death time per in-hospital death, shared by all models)
-          d  death-time draws, seed-inclusive
-        Point estimate: a, b = full data with the 5-seed ensemble; c, d = median over resamples of the full-data metric under a draw.
-        Resamples whose labels are single-class (per horizon) are skipped and counted. Death-time draw: hallym_time_mi.py construction.
-        Fixed threshold (deployable): per model t = quantile(development OOF y24 predictions, 1 - 0.10); alert rate, landmark sensitivity
-        and PPV for y24 (threshold kept fixed also in seed-inclusive modes).
-Task 3  Stay-level detection for y24 at the deployable q = 0.10 threshold.
-          positive stay      >= 1 landmark with y24 = 1;
-          detected (NEW)     >= 1 alert at a landmark with y24 = 1 (alert followed by death within 24 h); lead = death time - landmark time
-                             of the first such alert;
-          early warning (OLD, clinical_utility.stay_level) alert at or before the first positive landmark; lead = death time - first alert;
-          workload           share of surviving stays (yhosp == 0 at all landmarks) with >= 1 alert; alerts per 100 reassessments; alerts per
-                             patient-day (patient-days = reassessments * 12 h / 24 h); alert episodes (consecutive alerting landmarks of a
-                             stay count once) per 100 patient-days.
-        Hallym: default labels and death-time draws; eICU-CRD low-testing: default labels. Weighted stay-level bootstrap = cluster resample.
-Task 4  Net benefit of y24 alerts over 49 thresholds 0.01..0.25 (step 0.005); for rate and three, per named comparator the number of
-        thresholds with larger point NB and with a 95% CI of the difference excluding zero.
-Task 5  Cross-target matrix (own-target vs cross-target profile) at Hallym (default labels, death-time draws) and low-testing eICU-CRD.
-Seeds: boot Hallym RandomState(101), death-time draws RandomState(102), seed draws RandomState(103), eICU boot RandomState(201).
-Writes results/rev/main_W.json and paper/notes/rev_main_results.md."""
 import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[_v] = "1"
@@ -44,7 +13,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
-from eval_hallym import frozen_preds, boot_idx
+from eval_common import frozen_preds, boot_idx
 from link_eval import low_tertile
 
 ROOT = T.ROOT
@@ -56,7 +25,7 @@ THR = ["alert_rate", "sensitivity", "ppv"]
 Q = 0.10
 NPROC = int(os.environ.get("REV_NPROC", 32))
 B_H, B_E = 2000, 1000
-NBT = np.round(np.arange(0.01, 0.2501, 0.005), 3)          # 49 thresholds
+NBT = np.round(np.arange(0.01, 0.2501, 0.005), 3)
 NB_REP = (0.05, 0.10, 0.15, 0.20)
 T0 = time.time()
 torch.set_num_threads(16)
@@ -72,7 +41,6 @@ def log(*a):
     print(f"[{time.time() - T0:7.0f}s]", *a, flush=True)
 
 
-# ----------------------------------------------------------------------------------------------- parallel helper
 _G = {}
 
 
@@ -82,26 +50,23 @@ def _run_chunk(args):
 
 
 def pmap(fn, B):
-    """Evaluate fn(b), b = 0..B-1, in forked workers (arrays shared copy-on-write); returns list in order."""
     edges = np.linspace(0, B, NPROC * 3 + 1).astype(int)
     jobs = [(int(a), int(b)) for a, b in zip(edges[:-1], edges[1:]) if b > a]
-    _G["fn"] = fn                                               # closures are inherited through fork, not pickled
+    _G["fn"] = fn
     with ProcessPoolExecutor(NPROC, mp_context=mp.get_context("fork")) as ex:
         parts = list(ex.map(_run_chunk, jobs))
     _G.clear()
     return [r for p in parts for r in p]
 
 
-# ----------------------------------------------------------------------------------------------- metrics
 def calib(y, p):
-    """Same estimator as clinical_utility.calib (Newton, early stop on convergence)."""
     lp = np.log(np.clip(p, 1e-6, 1 - 1e-6) / np.clip(1 - p, 1e-6, 1))
     b = np.zeros(2)
     X = np.c_[np.ones_like(lp), lp]
     for _ in range(50):
         mu = 1 / (1 + np.exp(-(X @ b)))
         g = X.T @ (y - mu); H = (X * (mu * (1 - mu))[:, None]).T @ X
-        step = np.clip(np.linalg.solve(H + 1e-9 * np.eye(2), g), -5, 5)   # clip only guards against divergence
+        step = np.clip(np.linalg.solve(H + 1e-9 * np.eye(2), g), -5, 5)
         b = b + step
         if np.abs(step).max() < 1e-8:
             break
@@ -124,8 +89,6 @@ def metrics(y, p, full=True):
 
 
 def ev(Y, P, idx, thr, full=True):
-    """Y: (4, n) labels; P: (M, n, 4) predictions; idx: resample indices or None; thr: (M,) y24 thresholds or None.
-    Returns (M, 4, 6 or 3) metrics (nan where labels are single-class) and (M, 3) fixed-threshold stats for y24."""
     M = P.shape[0]
     out = np.full((M, 4, 6 if full else 3), np.nan)
     th = np.full((M, 3), np.nan)
@@ -154,7 +117,6 @@ def fmt(v, lo=None, hi=None, d=3):
     return s if lo is None else f"{s} [{lo:.{d}f}, {hi:.{d}f}]"
 
 
-# ----------------------------------------------------------------------------------------------- data
 def oof_threshold(tag, q=Q):
     oof = np.nanmean([np.load(f"{ROOT}/results/preds/{tag}_s{s}.npz")["oof"] for s in SEEDS], 0)[:, 0]
     return float(np.quantile(oof[~np.isnan(oof)], 1 - q))
@@ -167,16 +129,15 @@ def hallym_seed_preds(h):
     for tag in dict.fromkeys(TAGS_H.values()):
         if tag in HS:
             continue
-        if st is None:                                                      # full-MIMIC standardisation (slow load; only if needed)
+        if st is None:
             d = T.load("mimic_dyn"); st = T.fit_stats(d["x"]); del d
-        HS[tag] = np.stack([frozen_preds(f"{tag}_s{s}", h, st, "cpu") for s in SEEDS]).astype(np.float32)   # CPU: GPUs are busy
+        HS[tag] = np.stack([frozen_preds(f"{tag}_s{s}", h, st, "cpu") for s in SEEDS]).astype(np.float32)
         log("frozen preds", tag, HS[tag].shape)
         np.savez(cache, **HS)
     return HS
 
 
 def death_time_construction(h):
-    """Copy of hallym_time_mi.py: per in-hospital death the interval [lo, hi] (hours from t0) allowed by the records."""
     RAW = f"{ROOT}/data/hallym_raw"
     coh = pd.read_parquet(f"{ROOT}/data/hallym_cohort72.parquet").set_index("stay_id")
     dd = {}
@@ -205,13 +166,11 @@ def death_time_construction(h):
     return lo_h, hi_h, info
 
 
-# ----------------------------------------------------------------------------------------------- stay-level
 STAT = ["positives", "detected_new", "sens_new", "lead_new_median_h", "detected_old", "sens_old", "lead_old_median_h",
         "survivors", "surv_alert_share", "alerts_per100_reassess", "alerts_per_patient_day", "episodes_per100_patient_days"]
 
 
 class StayCtx:
-    """Stay structure of a (sub)sample: samples sorted by (stay, landmark)."""
 
     def __init__(self, sid, L, yhosp):
         o = np.lexsort((L, sid))
@@ -220,13 +179,12 @@ class StayCtx:
         self.o, self.st, self.seg = o, np.where(ch)[0], np.cumsum(ch) - 1
         self.L = L[o].astype(float)
         self.nl = np.diff(np.r_[self.st, len(o)])
-        self.first = o[self.st]                              # original index of each stay's first sample
+        self.first = o[self.st]
         yh = yhosp[o]
         self.surv = np.maximum.reduceat(yh, self.st) == 0
         self.consistent = bool((np.maximum.reduceat(yh, self.st) == np.minimum.reduceat(yh, self.st)).all())
 
     def per_stay(self, a, y, td):
-        """a, y, td in ORIGINAL sample order. Returns per-stay quantities."""
         o, st, seg, Ls = self.o, self.st, self.seg, self.L
         a, y, td = a[o], y[o].astype(bool), td[o]
         hit = a & y
@@ -246,7 +204,6 @@ class StayCtx:
                 "n_alert": np.add.reduceat(a.astype(int), st), "ep": np.add.reduceat((a & ~prev).astype(int), st)}
 
     def stats(self, S, w):
-        """w: weight (multiplicity) per stay."""
         pos, dn, do = (w * S["pos"]).sum(), (w * S["det_new"]).sum(), (w * S["det_old"]).sum()
         ln, lo = S["lead_new"], S["lead_old"]
         wi = w.astype(int)
@@ -260,7 +217,6 @@ class StayCtx:
                 100 * (w * S["n_alert"]).sum() / lm, (w * S["n_alert"]).sum() / pd_, 100 * (w * S["ep"]).sum() / pd_]
 
 
-# ----------------------------------------------------------------------------------------------- Hallym main (tasks 1,2)
 def hallym_part(h, HS, lo_h, hi_h, dinfo):
     n = len(h["y24"])
     names = list(TAGS_H)
@@ -277,7 +233,6 @@ def hallym_part(h, HS, lo_h, hi_h, dinfo):
     Y0 = np.stack([h[e].astype(int) for e in EPS])
     chk = (labels(td_def) != Y0).sum(1)
     log("default-label reconstruction mismatches (y24,y48,y168,yhosp):", chk.tolist())
-    # dead stays lacking an interval keep their default death time (none expected)
     miss = (h["yhosp"] == 1) & (pos_ok < 0)
     dinfo["samples_of_dead_stays_without_interval"] = int(miss.sum())
     B = B_H
@@ -288,8 +243,8 @@ def hallym_part(h, HS, lo_h, hi_h, dinfo):
         td = np.where(pos_ok >= 0, lo_a[np.maximum(pos_ok, 0)] + U[b][np.maximum(pos_ok, 0)] * (hi_a - lo_a)[np.maximum(pos_ok, 0)], np.nan)
         return np.where(miss, td_def, td)
 
-    P_ens = np.stack([HS[TAGS_H[k]].mean(0) for k in names])                      # (M, n, 4)
-    P_seed = np.stack([HS[TAGS_H[k]] for k in names])                             # (M, 5, n, 4)
+    P_ens = np.stack([HS[TAGS_H[k]].mean(0) for k in names])
+    P_seed = np.stack([HS[TAGS_H[k]] for k in names])
     thr = np.array([oof_threshold(TAGS_H[k]) for k in names])
     idxs = list(boot_idx(h["subject_id"], B, np.random.RandomState(101)))
 
@@ -309,13 +264,13 @@ def hallym_part(h, HS, lo_h, hi_h, dinfo):
     pt_a = ev(Y0, P_ens, None, thr)
     res = {"models": {k: TAGS_H[k] for k in names}, "death_time": dinfo, "thresholds_t10": dict(zip(names, thr.tolist())),
            "default_label_reconstruction_mismatches": chk.tolist(), "modes": {}}
-    arr = {m: np.stack([r[m][0] for r in R]) for m in "abcd"}                     # (B, M, 4, 6)
+    arr = {m: np.stack([r[m][0] for r in R]) for m in "abcd"}
     thr_arr = {m: np.stack([r[m][1] for r in R]) for m in "abcd"}
     pnt = {"a": pt_a[0], "b": pt_a[0]}
     pnt_t = {"a": pt_a[1], "b": pt_a[1]}
     medp, medp_t = {}, {}
     for m, k in (("c", "cp"), ("d", "dp")):
-        medp[m] = np.stack([r[k][0] for r in R])                                  # (B, M, 4, 6) full-data under draw
+        medp[m] = np.stack([r[k][0] for r in R])
         medp_t[m] = np.stack([r[k][1] for r in R])
         pnt[m], pnt_t[m] = np.nanmedian(medp[m], 0), np.nanmedian(medp_t[m], 0)
     ev_med = np.median(np.stack([r["ev"] for r in R]), 0)
@@ -349,9 +304,7 @@ def hallym_part(h, HS, lo_h, hi_h, dinfo):
     return res, draw_td, P_ens, thr, idxs, labels
 
 
-# ----------------------------------------------------------------------------------------------- stay-level (task 3)
 def stay_part(ds, mask, cluster, P, thr, B, seed, draw_td, tags, y24_of, label="", draws=False):
-    """ds fields restricted by mask; P: (M, n, 4) preds on masked samples; returns stay-level table."""
     names = list(tags)
     ix = {k: i for i, k in enumerate(names)}
     sid = ds["stay_id"][mask].astype(str); L = ds["landmark"][mask].astype(float); te = ds["t_event"][mask].astype(float)
@@ -373,7 +326,7 @@ def stay_part(ds, mask, cluster, P, thr, B, seed, draw_td, tags, y24_of, label="
         return out, full
 
     R = pmap(one, B)
-    arr = np.stack([r[0] for r in R])                                           # (B, M, S)
+    arr = np.stack([r[0] for r in R])
     if draws:
         pt = np.nanmedian(np.stack([r[1] for r in R]), 0)
         ptd = np.stack([r[1] for r in R])
@@ -401,11 +354,9 @@ def stay_part(ds, mask, cluster, P, thr, B, seed, draw_td, tags, y24_of, label="
     return res
 
 
-# ----------------------------------------------------------------------------------------------- net benefit (task 4)
 def nb_part(Y24, P, names, idxs, cluster_n, B, draw_labels=None, label=""):
-    """Y24 default labels (n,), P (M, n) y24 predictions; NB at NBT thresholds, rows = models + treat_all."""
     n = len(Y24)
-    Am = np.stack([(P[m][:, None] >= NBT[None, :]) for m in range(len(names))]).astype(np.float64)   # (M, n, T)
+    Am = np.stack([(P[m][:, None] >= NBT[None, :]) for m in range(len(names))]).astype(np.float64)
     odds = NBT / (1 - NBT)
 
     def nb_w(y, w):
@@ -423,7 +374,7 @@ def nb_part(Y24, P, names, idxs, cluster_n, B, draw_labels=None, label=""):
         return nb_w(y, w), full
 
     R = pmap(one, B)
-    arr = np.stack([r[0] for r in R])                                           # (B, M+1, T)
+    arr = np.stack([r[0] for r in R])
     pt = np.median(np.stack([r[1] for r in R]), 0) if draw_labels else nb_w(Y24.astype(float), np.ones(n))
     ptd = np.stack([r[1] for r in R]) if draw_labels else None
     allnames = names + ["treat_all"]
@@ -452,7 +403,6 @@ def nb_part(Y24, P, names, idxs, cluster_n, B, draw_labels=None, label=""):
     return res
 
 
-# ----------------------------------------------------------------------------------------------- eICU (tasks 3-5)
 def eicu_part(e, low):
     names = list(TAGS_E)
     cl = e["site"][low]
@@ -466,7 +416,7 @@ def eicu_part(e, low):
     def work(b):
         return ev(Y, P, idxs[b], None, full=False)[0]
 
-    R = np.stack(pmap(work, B))                                                  # (B, M, 4, 3)
+    R = np.stack(pmap(work, B))
     pt = ev(Y, P, None, None, full=False)[0]
     ix = {k: i for i, k in enumerate(names)}
     lo, hi = pct(R)
@@ -491,7 +441,6 @@ def eicu_part(e, low):
     return res, stay, nbr
 
 
-# ----------------------------------------------------------------------------------------------- markdown
 def ci(x, d=3):
     return fmt(x[0], x[1], x[2], d)
 
@@ -599,7 +548,6 @@ def write_md(out):
     open(f"{ROOT}/paper/notes/rev_main_results.md", "w").write("\n".join(L) + "\n")
 
 
-# ----------------------------------------------------------------------------------------------- main
 def main():
     os.makedirs(REV, exist_ok=True)
     h = T.load("hallym_dyn")

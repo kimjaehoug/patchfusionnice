@@ -1,8 +1,3 @@
-"""Revision analysis 10a (fine-tuning on k labelled Hallym patients). Protocol: paper/notes/rev_finetune_prereg.md (fixed before running).
-Local CPU only. Frozen encoder output is cached once (exact: eval-mode encoder, only head / last block are updated).
-Writes results/rev/finetune_W.json (aggregates only) and the tables of paper/notes/rev_finetune.md.
-Usage: python rev_finetune_eval.py [--R 50] [--ks 50,100,200,400] [--nproc 24] [--tag full]
-"""
 import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[_v] = "1"
@@ -21,7 +16,7 @@ from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import train as T
 import models as M
-from eval_hallym import frozen_preds
+from eval_common import frozen_preds
 from rev_baselines import fit_recal, logit
 from rev_main_eval import death_time_construction
 
@@ -48,12 +43,10 @@ def head_logits(head, pooled):
 
 
 def cif(lg):
-    return M.cr_probs(lg)[1][:, :2]                         # cumulative incidence of death at 24 h, 48 h
+    return M.cr_probs(lg)[1][:, :2]
 
 
-# ----------------------------------------------------------------------------------------------- features
 def build_features(h):
-    """per (group, seed): loaded model, input to enc.blocks[1] (zin, N,K,d) and pooled encoder output (N,d)."""
     d = T.load("mimic_dyn")
     st = T.fit_stats(d["x"]); del d
     dev = torch.device("cpu")
@@ -106,7 +99,6 @@ def load_models(feats_ok=True):
     return mods
 
 
-# ----------------------------------------------------------------------------------------------- fine-tuning
 def block_pooled(blk, zin, K):
     pos = torch.arange(K, dtype=torch.float32)
     out = []
@@ -117,7 +109,6 @@ def block_pooled(blk, zin, K):
 
 
 def finetune_predict(g, s, variant, tr, te, interval, etype, gen_seed):
-    """returns cumulative incidence (24 h, 48 h) on rows `te` after fine-tuning on rows `tr`."""
     head0, blk0 = G["mods"][(g, s)]
     zin, zp = G["zin"][(g, s)], G["zp"][(g, s)]
     K = zin.shape[1]
@@ -147,7 +138,6 @@ def finetune_predict(g, s, variant, tr, te, interval, etype, gen_seed):
         return cif(head_logits(head, pooled)).numpy()
 
 
-# ----------------------------------------------------------------------------------------------- one repetition
 def metr(y, p):
     return [float(A(y, p)), float(AP(y, p)), float(y.sum() / p.sum())]
 
@@ -186,7 +176,6 @@ def one_rep(job):
     return k, rep, res
 
 
-# ----------------------------------------------------------------------------------------------- aggregation
 def ci(v):
     v = np.asarray(v, float)
     return [float(np.median(v)), float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))] if len(v) else [float("nan")] * 3
@@ -203,7 +192,7 @@ def aggregate(results, ks):
         for k in ks:
             reps = [r[2][ep] for r in results if r[0] == k and r[2][ep] is not None]
             skipped = sum(1 for r in results if r[0] == k) - len(reps)
-            D = {m: np.array([rp[m] for rp in reps]) for m in METH}        # (n, 3)
+            D = {m: np.array([rp[m] for rp in reps]) for m in METH}
             e = {"used": len(reps), "skipped": skipped, "models": {}, "diff_vs_rate_frozen": {}, "diff_vs_backbone_frozen": {}, "share_beats_rate_frozen": {}}
             for m in METH:
                 e["models"][m] = {mn: ci(D[m][:, i]) for i, mn in enumerate(MN)}
@@ -238,7 +227,6 @@ def tables(agg, ks):
     return "\n".join(L)
 
 
-# ----------------------------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--R", type=int, default=50)
@@ -257,7 +245,6 @@ def main():
         feats = build_features(h)
     mods = load_models()
     torch.set_num_threads(1)
-    # frozen predictions from cached features + sanity against hallym_W_preds.npz
     PF, sanity = {}, {}
     ref = dict(np.load(f"{ROOT}/results/hallym_W_preds.npz"))
     for g, tag in TAGS.items():
@@ -267,7 +254,6 @@ def main():
     log("sanity max abs diff", sanity)
     if max(sanity.values()) >= 1e-4:
         raise SystemExit("sanity failed")
-    # death-time machinery (as rev_main_eval.hallym_part)
     lo_h, hi_h, dinfo = death_time_construction(h)
     L = h["landmark"].astype(float)
     sid = h["stay_id"].astype(str)
@@ -292,7 +278,7 @@ def main():
             sel = rs.choice(NP, k, replace=False)
             m = np.zeros(NP, bool); m[sel] = True
             jobs.append((k, rep, m[inv], draw_td(), 100000 * k + 1000 * rep))
-    jobs = jobs[::-1]                                   # submission order only (largest k first, load balance); results unaffected
+    jobs = jobs[::-1]
     G.update(h=h, L=L, PF=PF, mods=mods, zin={x: v[0] for x, v in feats.items()}, zp={x: v[1] for x, v in feats.items()})
     log("jobs", len(jobs), "death-time info", dinfo)
     with ProcessPoolExecutor(a.nproc, mp_context=mp.get_context("fork")) as ex:

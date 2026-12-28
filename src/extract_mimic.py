@@ -1,19 +1,10 @@
-"""MIMIC-IV 3.1 -> hour-12 landmark cohort + first-12-hour hourly long table.
-
-Follows the manuscript protocol (Supplementary Methods):
-  adults 18-80, first eligible ICU stay per patient, alive and still in ICU at hour 12,
-  unknown in-hospital death time excluded; endpoints (12,24], (12,48], (12,168], in-hospital.
-Outputs (data/):
-  mimic_cohort.parquet  one row per stay with labels and event times
-  mimic_long.parquet    (stay_id, hour, var, value) for hours 0..11
-"""
 import os
 import time
 import duckdb
 
-M = os.environ.get("MIMIC_DIR", "/A.I_DATA/jbnu/jaehong/중증도/mimic-iv-3.1")   # PhysioNet MIMIC-IV 3.1 root
-H = int(os.environ.get("PF_HOURS", "12"))          # extraction window [0, H) hours from ICU admission
-SUF = os.environ.get("PF_SUFFIX", "")              # output file suffix (e.g. "72" for the dynamic-landmark data)
+M = os.environ.get("MIMIC_DIR", "/A.I_DATA/jbnu/jaehong/중증도/mimic-iv-3.1")
+H = int(os.environ.get("PF_HOURS", "12"))
+SUF = os.environ.get("PF_SUFFIX", "")
 OUT = os.path.join(os.environ.get("PF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
 os.makedirs(OUT, exist_ok=True)
 
@@ -26,7 +17,6 @@ def log(msg):
     print(f"[{time.time() - t0:7.1f}s] {msg}", flush=True)
 
 
-# ---------------------------------------------------------------- cohort
 con.execute(f"""
 CREATE TABLE icu AS
 SELECT i.subject_id, i.hadm_id, i.stay_id, i.intime::TIMESTAMP intime, i.outtime::TIMESTAMP outtime,
@@ -47,7 +37,6 @@ con.execute("""CREATE TABLE s3 AS SELECT * FROM s2
 WHERE outtime >= intime + INTERVAL 12 HOUR
   AND (deathtime IS NULL OR deathtime > intime + INTERVAL 12 HOUR)""")
 n3 = con.sql("select count(*) from s3").fetchone()[0]
-# unknown death time: in-hospital death flagged but no deathtime
 con.execute("""CREATE TABLE cohort AS SELECT *,
    date_diff('second', intime, deathtime)/3600.0 AS t_death_h,
    date_diff('second', intime, dischtime)/3600.0 AS t_disch_h
@@ -55,7 +44,6 @@ FROM s3 WHERE NOT (hospital_expire_flag = 1 AND deathtime IS NULL)""")
 n4 = con.sql("select count(*) from cohort").fetchone()[0]
 log(f"cohort funnel: all={n0} age={n1} first={n2} alive_in_icu_h12={n3} known_death_time={n4}")
 
-# ---------------------------------------------------------------- chartevents
 CHART = {
     220045: "hr", 220050: "sbp", 220179: "sbp", 220051: "dbp", 220180: "dbp",
     220210: "rr", 224690: "rr", 220277: "spo2", 223762: "temp", 223761: "temp_f",
@@ -76,7 +64,6 @@ WHERE c.charttime::TIMESTAMP >= k.intime AND c.charttime::TIMESTAMP < k.intime +
 """)
 log(f"chartevents rows kept: {con.sql('select count(*) from ce').fetchone()[0]}")
 
-# ---------------------------------------------------------------- labevents
 LAB = {51006: "bun", 50813: "lactate", 51301: "wbc", 51300: "wbc", 51222: "hb", 50811: "hb",
        50983: "na", 50824: "na", 50971: "k", 50822: "k", 50902: "cl", 50806: "cl",
        50820: "ph", 50802: "be", 50868: "ag"}
@@ -96,7 +83,6 @@ WHERE l.valuenum IS NOT NULL
 """)
 log(f"labevents rows kept: {con.sql('select count(*) from le').fetchone()[0]}")
 
-# ---------------------------------------------------------------- inputevents (vasopressors)
 log("scanning inputevents ...")
 con.execute(f"""
 CREATE TABLE ie AS
@@ -107,7 +93,6 @@ JOIN cohort k ON k.stay_id = e.stay_id
 WHERE e.itemid IN (221906, 222315)
   AND e.endtime::TIMESTAMP > k.intime AND e.starttime::TIMESTAMP < k.intime + INTERVAL {H} HOUR
 """)
-# ---------------------------------------------------------------- procedureevents (invasive vent)
 con.execute(f"""
 CREATE TABLE pe AS
 SELECT k.stay_id, e.starttime::TIMESTAMP st, e.endtime::TIMESTAMP et, k.intime
@@ -116,7 +101,6 @@ JOIN cohort k ON k.stay_id = e.stay_id
 WHERE e.itemid = 225792
   AND e.endtime::TIMESTAMP > k.intime AND e.starttime::TIMESTAMP < k.intime + INTERVAL {H} HOUR
 """)
-# ---------------------------------------------------------------- outputevents (urine)
 UO = (226559, 226560, 226561, 226584, 226563, 226564, 226565, 226567, 226557, 226558, 227489)
 con.execute(f"""
 CREATE TABLE oe AS
@@ -128,7 +112,6 @@ WHERE e.itemid IN {UO}
 """)
 log("interval tables done")
 
-# ---------------------------------------------------------------- hourly long table
 con.execute(f"CREATE TABLE hours AS SELECT range AS hour FROM range({H})")
 con.execute("""
 CREATE TABLE long AS
@@ -137,7 +120,7 @@ WITH c AS (
          ce.var, ce.charttime, ce.valuenum, ce.value
   FROM ce JOIN cohort k USING (stay_id)
 ),
-simple AS (   -- last value in the hour
+simple AS (
   SELECT stay_id, hour,
          CASE var WHEN 'temp_f' THEN 'temp' ELSE var END AS var,
          arg_max(CASE WHEN var = 'temp_f' THEN (valuenum - 32) * 5.0 / 9.0
@@ -146,7 +129,7 @@ simple AS (   -- last value in the hour
   FROM c WHERE var IN ('hr','sbp','dbp','rr','spo2','temp','temp_f','fio2') AND valuenum IS NOT NULL
   GROUP BY ALL
 ),
-gcs AS (      -- total from the last time point with all three components
+gcs AS (
   SELECT stay_id, hour, 'gcs' AS var, arg_max(tot, charttime) AS value FROM (
     SELECT stay_id, hour, charttime,
            sum(valuenum) FILTER (WHERE var='gcs_e') + sum(valuenum) FILTER (WHERE var='gcs_v')

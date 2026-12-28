@@ -1,5 +1,3 @@
-"""Per-variable fidelity of imagined observation rates vs the actual Hallym hospital (per site), proposed (target profile,
-tfrac=1) vs rate-matched thinning. Rates over active hours (from the first record of the window)."""
 import numpy as np
 import train as T
 import obsprofile as PR
@@ -17,7 +15,7 @@ def rate(mm):
     a = act(mm); return ((mm > 0) & a[..., None]).sum((0, 1)) / a.sum()
 
 
-def vmon(mm):   # share of active hours with any vital, and vitals per monitored hour
+def vmon(mm):
     a = act(mm); mon = (mm[:, :, VIT] > 0).any(2)
     return (mon & a).sum() / a.sum()
 

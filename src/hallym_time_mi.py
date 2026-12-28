@@ -1,15 +1,8 @@
-"""Hallym death-time uncertainty, evaluated directly. The death DATE comes from the discharge record (death_date);
-only the hour within that date is unknown. For every in-hospital death the death time is drawn uniformly from the
-interval that the records allow: from max(00:00 of the death date, last vital-sign record) to 24:00 of the death date
-(the patient was alive while monitored; landmarks precede the last record, so the sample set is unchanged).
-Each of 2,000 patient-cluster bootstrap resamples uses its own draw, so the interval combines sampling and death-time
-uncertainty. Frozen five-seed ensembles (backbone W_base, proposed W_propH, rate-level W_thinH); no retraining.
-Writes results/hallym_time_mi_W.json."""
 import json
 import numpy as np
 import pandas as pd
 import train as T
-from eval_hallym import boot_idx
+from eval_common import boot_idx
 from sklearn.metrics import roc_auc_score as A, average_precision_score as AP
 
 RAW = f"{T.ROOT}/data/hallym_raw"
@@ -27,8 +20,6 @@ coh["death_date"] = coh.index.map(dd)
 dead = coh["t_death_h"].notna()
 t_death = coh["t0"] + pd.to_timedelta(coh["t_death_h"], unit="h")
 t_disch = coh["t0"] + pd.to_timedelta(coh["t_disch_h"], unit="h")
-# last vital record: equals the default death time when it fell on the death date or the day before, else unknown
-# (then the default is noon and monitoring ended earlier, so the lower bound is 00:00 of the death date)
 from_last = dead & (t_death.dt.normalize() >= coh["death_date"] - pd.Timedelta(days=1)) & (t_death.dt.normalize() <= coh["death_date"]) \
             & ~((t_death - t_death.dt.normalize()) == pd.Timedelta(hours=12))
 day0 = coh["death_date"]
@@ -41,7 +32,6 @@ info = {"deaths": int(dead.sum()), "with_interval": int(ok.sum()), "from_last_vi
         "interval_hours_median": float((hi_h - lo_h).median()), "interval_hours_iqr": [float(x) for x in (hi_h - lo_h).quantile([.25, .75])]}
 
 sid = h["stay_id"].astype(str); L = h["landmark"].astype(float)
-# alive at every landmark by construction: the earliest possible death time is never before the last landmark of the stay
 maxL = pd.Series(L).groupby(sid).max()
 raised = lo_h < maxL.reindex(lo_h.index).fillna(-np.inf)
 lo_h = np.maximum(lo_h, maxL.reindex(lo_h.index).fillna(-np.inf)); info["lower_bound_raised_to_last_landmark"] = int(raised.sum())
@@ -54,7 +44,6 @@ dflt = {ep: h[ep].astype(int) for ep in H}
 
 
 def labels(td):
-    """td: death hour from t0 per sample (nan = alive); labels for the fixed sample set."""
     return {ep: np.where(np.isnan(td), 0, ((td > L) & (td <= L + w)).astype(int)) for ep, w in H.items()}
 
 

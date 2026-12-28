@@ -1,9 +1,3 @@
-"""Replace Tables 2, 3, 5, 6 and 7 of the ESWA manuscript by Figs. 3, 4, 6 and 7, add Fig. 5 after the main results
-table, renumber the remaining tables (4, 8, 9 -> 2, 3, 4) and figures (3, 4 -> 8, 9) and their in-text citations, and
-move the replaced tables verbatim to a new Supplementary section S23 (Tables S15-S19).
-
-usage: docx_tablefigs.py MAIN_IN MAIN_OUT [SUPP_IN SUPP_OUT] --figs DIR
-MAIN may contain the supplement (full archive version); otherwise SUPP_IN/SUPP_OUT receive section S23."""
 import copy
 import re
 import sys
@@ -47,7 +41,6 @@ CAP = {
        "backbone in AUROC (a) and AUPRC (b) on the held-out MIMIC-IV development fold and at the two targets. Bars: 95% "
        "patient-cluster bootstrap CI of the development difference. Values are listed in Supplementary Table S19.",
 }
-# replaced table -> (figure placed there or None, supplementary table number, figure it documents)
 MOVE = {2: (3, 15, "Fig. 3"), 3: (4, 16, "Fig. 4"), 5: (6, 17, "Fig. 6a–c"), 6: (None, 18, "Fig. 6d"), 7: (7, 19, "Fig. 7")}
 SPECIFIC = {"better at both external sources up to 48 h (Table 4)": "better at both external sources up to 48 h (Table 2; Fig. 5)",
             "(Table 5; ": "(Fig. 6a–c; ", "(Table 6)": "(Fig. 6d)", "(Table 7)": "(Fig. 7)"}
@@ -60,7 +53,6 @@ def ptext(p):
 
 
 def sub_in_par(p, pattern, repl):
-    """regex substitution on the paragraph's text across w:t nodes (one pass); returns number of substitutions"""
     ts = list(p.iter(q(W, "t")))
     if not ts: return 0
     full = "".join(t.text or "" for t in ts)
@@ -85,7 +77,6 @@ def strip_ids(el):
 
 
 def set_caption_text(p, text):
-    """keep pPr and first run's rPr, replace the runs by one run with text"""
     rpr = None
     for r in p.findall(q(W, "r")):
         rp = r.find(q(W, "rPr"))
@@ -148,7 +139,6 @@ def main(argv):
     els = list(d.body)
     supp_start = next((i for i, e in enumerate(els) if e.tag == q(W, "p") and ptext(e).strip() == "Supplementary material"), len(els))
     main_els = set(els[:supp_start])
-    # template figure paragraph and caption: the current Fig. 3 (calibration)
     fi = find_par(els, "Fig. 3. Calibration")
     fig_tpl, cap_tpl = els[fi - 1], els[fi]
     assert fig_tpl.find(".//" + q(W, "drawing")) is not None
@@ -173,19 +163,16 @@ def main(argv):
         cp = strip_ids(set_caption_text(copy.deepcopy(cap_tpl), CAP[n]))
         return strip_ids(fp), cp
 
-    # 1. body citations (main text only, not captions); specific forms first, then a simultaneous global map
     for e in els[:supp_start]:
         if e.tag != q(W, "p"): continue
         s = ptext(e)
         if re.match(r"^(Table \d+\.|Fig\. \d+\.)", s): continue
         pat = "|".join(re.escape(k) for k in SPECIFIC) + r"|\b(?:Table [2-9]|Fig\. [34])(?!\d)"
         sub_in_par(e, pat, lambda m: SPECIFIC.get(m.group(0)) or GLOBAL.get(m.group(0), m.group(0)))
-    # 2. captions of kept items
     for old, new in (("Table 4.", "Table 2."), ("Table 8.", "Table 3."), ("Table 9.", "Table 4."),
                      ("Fig. 3. Calibration", "Fig. 8. Calibration"), ("Fig. 4. Decision", "Fig. 9. Decision")):
         i = find_par(list(d.body), old)
         assert sub_in_par(list(d.body)[i], "^" + re.escape(old), new) == 1, old
-    # 3. replace tables by figures; collect the moved tables
     moved = []
     for tno in (2, 3, 5, 6, 7):
         els = list(d.body)
@@ -198,13 +185,11 @@ def main(argv):
             fp, cp = figure_pars(fno)
             cap.addprevious(fp); cap.addprevious(cp)
         d.body.remove(cap); d.body.remove(tbl)
-    # 4. Fig. 5 after the main results table (now Table 2)
     els = list(d.body)
     ti = find_par(els, "Table 2. Full-data")
     assert els[ti + 1].tag == q(W, "tbl")
     fp, cp = figure_pars(5)
     els[ti + 1].addnext(fp); fp.addnext(cp)
-    # 5. supplementary section S23
     if supp:
         sd = Doc(supp[0]); target = sd
     else:
